@@ -372,7 +372,7 @@ namespace RestTimer
     class BlackoutForm : Form
     {
         System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
-        Rectangle clockR, digitalR, btnR, hintR;
+        Rectangle clockR, digitalR, btnR, hintR, dateR;
         bool hoverBtn, allowClose;
 
         public event EventHandler Wake;
@@ -439,23 +439,27 @@ namespace RestTimer
             int cx = pb.X + pb.Width / 2 - Left;
             int cy = pb.Y + pb.Height / 2 - Top;
 
-            int d = (int)(Math.Min(pb.Width, pb.Height) * 0.44);
-            d = Math.Max(110, Math.Min(d, 460));
-            int digitalH = Math.Max(18, (int)(d * 0.15));
+            int d = (int)(Math.Min(pb.Width, pb.Height) * 0.42);
+            d = Math.Max(110, Math.Min(d, 440));
+            int dateH = Math.Max(14, (int)(d * 0.085));
+            int gapD = Math.Max(8, (int)(d * 0.05));
+            int digitalH = Math.Max(18, (int)(d * 0.13));
             int gap1 = Math.Max(8, (int)(d * 0.05));
-            int gap2 = Math.Max(16, (int)(d * 0.09));
+            int gap2 = Math.Max(16, (int)(d * 0.085));
             int btnH = Math.Max(44, Math.Min(76, (int)(d * 0.28)));
             int btnW = Math.Max(190, Math.Min(360, (int)(d * 1.3)));
             int hintH = 18;
-            int total = d + gap1 + digitalH + gap2 + btnH + gap2 + hintH;
+            int fixedPart = gapD + gap1 + gap2 + gap2 + digitalH + btnH + hintH;
+            int total = dateH + fixedPart + d;
             if (total > pb.Height - 12)
             {
                 // маленький экран — ужимаем часы
-                total = pb.Height - 12;
-                d = total - gap1 - digitalH - gap2 - btnH - gap2 - hintH;
+                d = Math.Max(80, pb.Height - 12 - dateH - fixedPart);
+                total = dateH + fixedPart + d;
             }
             int top = Math.Max(6, cy - total / 2);
-            clockR = new Rectangle(cx - d / 2, top, d, d);
+            dateR = new Rectangle(cx - 300, top, 600, dateH);
+            clockR = new Rectangle(cx - d / 2, dateR.Bottom + gapD, d, d);
             digitalR = new Rectangle(cx - 200, clockR.Bottom + gap1, 400, digitalH);
             btnR = new Rectangle(cx - btnW / 2, digitalR.Bottom + gap2, btnW, btnH);
             hintR = new Rectangle(cx - 260, btnR.Bottom + gap2, 520, hintH);
@@ -463,12 +467,40 @@ namespace RestTimer
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Graphics g = e.Graphics;
+            PaintBlackout(e.Graphics);
+        }
+
+        // Для тестов и скриншотов: отрисовать экран в PNG, не показывая окно
+        public void RenderToFile(string path)
+        {
+            Rectangle vs = SystemInformation.VirtualScreen;
+            LayoutUi();
+            using (Bitmap bmp = new Bitmap(vs.Width, vs.Height))
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                PaintBlackout(g);
+                bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+
+        void PaintBlackout(Graphics g)
+        {
             using (SolidBrush b = new SolidBrush(Color.Black)) g.FillRectangle(b, ClientRectangle);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
             DateTime now = DateTime.Now;
+
+            // дата над часами: 23.декабря.26 — тонким шрифтом, цвет как у цифр часов
+            using (StringFormat sf = new StringFormat())
+            using (Font f = new Font(ThinFamily(), Math.Max(11f, dateR.Height * 0.95f), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush b = new SolidBrush(ClkColor))
+            {
+                sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                g.DrawString(DateText(now), f, b, dateR, sf);
+            }
+
             DrawClock(g, clockR, now);
 
             // цифровое время (мелко, под часами)
@@ -521,70 +553,99 @@ namespace RestTimer
             return p;
         }
 
+        // Цвета часов на чёрном экране (как в референсе): цифры и стрелки — серо-голубые,
+        // деления — приглушённые, секундная — красная.
+        static readonly Color ClkColor = Color.FromArgb(0xA9, 0xB3, 0xC4);
+        static readonly Color ClkTick = Color.FromArgb(0x5A, 0x64, 0x7A);
+        static readonly Color ClkSec = Color.FromArgb(0xE2, 0x57, 0x4C);
+
+        static readonly string[] Months = new string[] { "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря" };
+
+        static FontFamily thinFamily;
+        static FontFamily ThinFamily()
+        {
+            if (thinFamily == null)
+            {
+                try { thinFamily = new FontFamily("Segoe UI Light"); }
+                catch { try { thinFamily = new FontFamily("Segoe UI"); } catch { thinFamily = FontFamily.GenericSansSerif; } }
+            }
+            return thinFamily;
+        }
+
+        // «23.декабря.26» — день, месяц прописью, две цифры года
+        public static string DateText(DateTime now)
+        {
+            return now.Day.ToString("00") + "." + Months[now.Month - 1] + "." + now.ToString("yy");
+        }
+
         void DrawClock(Graphics g, Rectangle r, DateTime now)
         {
             if (r.Width < 20) return;
             float d = r.Width;
-            PointF c = new PointF(r.X + d / 2f, r.Y + d / 2f);
-
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(13, 16, 22))) g.FillEllipse(b, r);
-            using (Pen ring = new Pen(Color.FromArgb(42, 50, 66), Math.Max(1.5f, d * 0.014f))) g.DrawEllipse(ring, r.X + 1.5f, r.Y + 1.5f, d - 3f, d - 3f);
+            float R = d / 2f;
+            PointF c = new PointF(r.X + R, r.Y + R);
 
             g.TranslateTransform(c.X, c.Y);
 
-            // деления: на маленьком экране только часовые
+            // деления по кругу: 60 маленьких точек, каждый пятый — короткий штрих
             for (int i = 0; i < 60; i++)
             {
-                bool hour = i % 5 == 0;
-                if (!hour && d < 170) continue;
                 double ang = i * 6 * Math.PI / 180.0;
-                float r1 = hour ? d * 0.40f : d * 0.425f;
-                float r2 = d * 0.455f;
-                float thick = hour ? Math.Max(2f, d * 0.020f) : Math.Max(1f, d * 0.008f);
-                using (Pen p = new Pen(hour ? Color.FromArgb(228, 234, 244) : Color.FromArgb(72, 82, 100), thick))
+                float sn = (float)Math.Sin(ang), cs = (float)(-Math.Cos(ang));
+                bool hour = i % 5 == 0;
+                if (hour)
                 {
-                    p.StartCap = LineCap.Round; p.EndCap = LineCap.Round;
-                    g.DrawLine(p, (float)(Math.Sin(ang) * r1), (float)(-Math.Cos(ang) * r1), (float)(Math.Sin(ang) * r2), (float)(-Math.Cos(ang) * r2));
+                    using (Pen p = new Pen(ClkColor, Math.Max(1.6f, R * 0.022f)))
+                    {
+                        p.StartCap = LineCap.Round; p.EndCap = LineCap.Round;
+                        g.DrawLine(p, sn * R * 0.915f, cs * R * 0.915f, sn * R * 0.995f, cs * R * 0.995f);
+                    }
+                }
+                else
+                {
+                    float dotR = Math.Max(0.8f, R * 0.0105f);
+                    using (SolidBrush b = new SolidBrush(ClkTick))
+                        g.FillEllipse(b, sn * R * 0.975f - dotR, cs * R * 0.975f - dotR, dotR * 2f, dotR * 2f);
                 }
             }
 
-            // цифры 12 / 3 / 6 / 9
-            if (d >= 150)
+            // цифры 1..12 — тонким шрифтом
+            using (Font f = new Font(ThinFamily(), Math.Max(10f, d * 0.115f), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (StringFormat sf = new StringFormat())
+            using (SolidBrush b = new SolidBrush(ClkColor))
             {
-                using (Font f = new Font("Segoe UI", d * 0.085f, FontStyle.Bold, GraphicsUnit.Pixel))
-                using (StringFormat sf = new StringFormat())
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(188, 198, 214)))
+                sf.Alignment = StringAlignment.Center;
+                sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                float rr = R * 0.80f;
+                for (int h = 1; h <= 12; h++)
                 {
-                    sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center;
-                    float rr = d * 0.5f * 0.64f;
-                    g.DrawString("12", f, b, new PointF(0, -rr), sf);
-                    g.DrawString("3", f, b, new PointF(rr, 0), sf);
-                    g.DrawString("6", f, b, new PointF(0, rr), sf);
-                    g.DrawString("9", f, b, new PointF(-rr, 0), sf);
+                    double ang = h * 30 * Math.PI / 180.0;
+                    g.DrawString(h.ToString(), f, b, new PointF((float)(Math.Sin(ang) * rr), (float)(-Math.Cos(ang) * rr)), sf);
                 }
             }
 
+            // стрелки: часовая и минутная — серые, секундная — тонкая красная
             double hAng = ((now.Hour % 12) + now.Minute / 60.0) * 30.0 * Math.PI / 180.0;
             double mAng = (now.Minute + now.Second / 60.0) * 6.0 * Math.PI / 180.0;
             double sAng = now.Second * 6.0 * Math.PI / 180.0;
-            DrawHand(g, hAng, d * 0.27f, Math.Max(3f, d * 0.046f), Color.FromArgb(238, 243, 250));
-            DrawHand(g, mAng, d * 0.38f, Math.Max(2f, d * 0.028f), Color.FromArgb(238, 243, 250));
-            DrawHand(g, sAng, d * 0.42f, Math.Max(1.2f, d * 0.012f), Color.FromArgb(52, 199, 89));
+            DrawHand(g, hAng, R * 0.50f, Math.Max(2.6f, R * 0.040f), R * 0.06f, ClkColor);
+            DrawHand(g, mAng, R * 0.74f, Math.Max(1.8f, R * 0.026f), R * 0.08f, ClkColor);
+            DrawHand(g, sAng, R * 0.86f, Math.Max(1.2f, R * 0.012f), R * 0.18f, ClkSec);
 
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(52, 199, 89))) g.FillEllipse(b, -d * 0.026f, -d * 0.026f, d * 0.052f, d * 0.052f);
+            using (SolidBrush b = new SolidBrush(ClkColor)) g.FillEllipse(b, -R * 0.028f, -R * 0.028f, R * 0.056f, R * 0.056f);
             g.ResetTransform();
         }
 
-        void DrawHand(Graphics g, double ang, float len, float thick, Color col)
+        void DrawHand(Graphics g, double ang, float len, float thick, float tail, Color col)
         {
             float sx = (float)Math.Sin(ang), sy = (float)(-Math.Cos(ang));
             using (Pen p = new Pen(col, thick))
             {
                 p.StartCap = LineCap.Round; p.EndCap = LineCap.Round;
-                g.DrawLine(p, -sx * len * 0.18f, -sy * len * 0.18f, sx * len, sy * len);
+                g.DrawLine(p, -sx * tail, -sy * tail, sx * len, sy * len);
             }
         }
-
         protected override void OnMouseMove(MouseEventArgs e)
         {
             bool h = btnR.Contains(e.Location);
@@ -1024,6 +1085,13 @@ namespace RestTimer
                 string l = a.ToLowerInvariant();
                 if (l == "/min") startHidden = true;
                 if (l == "/settings") { settingsOpen = true; EnsureSettingsHeight(); }
+                if (l == "/shot")
+                {
+                    string file = "blackout.png";
+                    for (int k = 0; k < args.Length - 1; k++) if (args[k].ToLowerInvariant() == "/shot") file = args[k + 1];
+                    using (BlackoutForm bf = new BlackoutForm()) bf.RenderToFile(file);
+                    Environment.Exit(0);
+                }
                 if (l == "/end")
                 {
                     System.Windows.Forms.Timer one = new System.Windows.Forms.Timer();
