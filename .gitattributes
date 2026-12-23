@@ -1,0 +1,7 @@
+﻿# Нормализация переводов строк и бинарных файлов
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.exe binary
+*.ico binary
+*.png binary
