@@ -102,8 +102,12 @@ namespace RestTimer
         public bool WidgetTop = true;   // часы: true — поверх всех окон, false — только на рабочем столе
         public bool WidgetPinned;       // часы: true — закреплены на месте (не перетаскиваются), false — плавающее окно
         public int WidgetX = -1, WidgetY = -1; // позиция часов (пиксели экрана)
-        public string AdText = "";       // текст в блоке рекламы на экране настроек (пусто — заглушка)
-        public string AdLink = "";       // ссылка, открывается по клику на блок рекламы
+        public string AdText = "";       // (устар.) текст рекламы; используется, если не заданы ad1..ad9
+        public string AdLink = "";       // (устар.) ссылка рекламы
+        public bool AdEnabled = true;    // показывать рекламный блок
+        public bool AdOnMain;            // показывать строку рекламы на главном экране (admain=1)
+        public List<string> Ads = new List<string>();   // креативы "текст|ссылка" (ad1=..., ad2=...)
+        public string AdKey = "";        // метка партнёра: уходит в ссылку как utm_content
 
         string path;
 
@@ -129,6 +133,8 @@ namespace RestTimer
                         if (eq < 0) continue;
                         string k = line.Substring(0, eq).Trim().ToLowerInvariant();
                         string val = line.Substring(eq + 1).Trim();
+                        int hash = val.IndexOf(" #");
+                        if (hash >= 0) val = val.Substring(0, hash).Trim();   // отрезаем комментарий в конце строки
                         string v = val.ToLowerInvariant();
                         switch (k)
                         {
@@ -149,11 +155,19 @@ namespace RestTimer
                             case "widgety": int wy; if (int.TryParse(v, out wy)) s.WidgetY = wy; break;
                             case "adtext": s.AdText = val; break;
                             case "adlink": s.AdLink = val; break;
+                            case "adenable": s.AdEnabled = Bool(v, true); break;
+                            case "admain": s.AdOnMain = Bool(v, false); break;
+                            case "adkey": s.AdKey = val; break;
+                            default:
+                                // креативы: ad1=текст|ссылка ... ad9=...
+                                if (k.Length == 3 && k.StartsWith("ad") && k[2] >= '1' && k[2] <= '9') s.Ads.Add(val);
+                                break;
                         }
                     }
                 }
             }
             catch { }
+            if (s.Ads.Count == 0 && s.AdText.Length > 0 && !s.AdText.StartsWith("#")) s.Ads.Add(s.AdText + "|" + s.AdLink);
             return s;
         }
 
@@ -182,8 +196,11 @@ namespace RestTimer
                 sb.AppendLine("widgetpinned=" + (WidgetPinned ? "1" : "0") + "   # 1 — часы закреплены на месте, 0 — плавающее окно");
                 sb.AppendLine("widgetx=" + WidgetX);
                 sb.AppendLine("widgety=" + WidgetY);
-                sb.AppendLine("adtext=" + AdText + "   # текст в блоке рекламы на экране настроек");
-                sb.AppendLine("adlink=" + AdLink + "   # ссылка, открывается по клику на блок рекламы");
+                sb.AppendLine("adenable=" + (AdEnabled ? "1" : "0") + "   # блок рекламы в настройках (0 — скрыть)");
+                sb.AppendLine("admain=" + (AdOnMain ? "1" : "0") + "   # строка рекламы на главном экране");
+                sb.AppendLine("adkey=" + AdKey + "   # метка партнёра (utm_content в ссылке)");
+                if (Ads.Count == 0) sb.AppendLine("ad1=Здесь может быть ваша реклама|https://github.com/sapmsk/rest-timer");
+                for (int i = 0; i < Ads.Count && i < 9; i++) sb.AppendLine("ad" + (i + 1) + "=" + Ads[i]);
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -1186,6 +1203,51 @@ namespace RestTimer
             tray.BalloonTipClicked += delegate { if (blackout == null && !running) ShowFromTray(); };
         }
 
+        // ---------------------------------------------------------------- реклама
+        // Креативы: ad1=текст|ссылка, ad2=... (до 9). Показывается один в сутки, по кругу.
+        bool adShownCounted;
+
+        int AdIndex()
+        {
+            if (st.Ads == null || st.Ads.Count == 0) return -1;
+            int d = DateTime.Today.DayOfYear + DateTime.Today.Year * 365;
+            return ((d % st.Ads.Count) + st.Ads.Count) % st.Ads.Count;
+        }
+
+        string AdParts(int idx, out string url)
+        {
+            url = "";
+            if (idx < 0 || idx >= st.Ads.Count) return "";
+            string line = st.Ads[idx] ?? "";
+            int bar = line.LastIndexOf('|');
+            if (bar < 0) { url = st.AdLink; return line.Trim(); }
+            url = line.Substring(bar + 1).Trim();
+            return line.Substring(0, bar).Trim();
+        }
+
+        string AdTextNow() { string u; return AdParts(AdIndex(), out u); }
+        string AdUrlNow() { string u; AdParts(AdIndex(), out u); return u; }
+
+        string AdUrlWithUtm(string url)
+        {
+            if (url.Length == 0) return url;
+            string utm = "utm_source=resttimer&utm_medium=app" + (st.AdKey.Length > 0 ? "&utm_content=" + Uri.EscapeDataString(st.AdKey) : "");
+            return url + (url.IndexOf('?') >= 0 ? "&" : "?") + utm;
+        }
+
+        // статистика показов и кликов: %APPDATA%\RestTimer\adstats.log (одна строка на событие)
+        void AdHit(string what)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RestTimer");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "adstats.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\t" + what + "\tad" + (AdIndex() + 1) + "\r\n", Encoding.UTF8);
+            }
+            catch { }
+        }
+
         public void NotifyTrayTip()
         {
             try { tray.ShowBalloonTip(2500, "Таймер отдыха", "Я в трее. Клик по значку — открыть, правый клик — меню.", ToolTipIcon.Info); } catch { }
@@ -1689,7 +1751,7 @@ namespace RestTimer
             switch (id)
             {
                 case ID_GEAR: settingsOpen = true; EnsureSettingsHeight(); Invalidate(); break;
-                case ID_BACK: settingsOpen = false; Invalidate(); break;
+                case ID_BACK: settingsOpen = false; adShownCounted = false; Invalidate(); break;
                 case ID_CANCEL: CancelTimer(); break;
                 case ID_HIDE: HideToTray(); break;
                 case ID_THEME0: st.Light = false; ApplyTheme(); break;
@@ -1709,8 +1771,11 @@ namespace RestTimer
                     if (!st.Widget) HideWidget(); else ShowWidget();
                     break;
                 case ID_AD:
-                    if (st.AdLink.Length > 0) { try { Process.Start(st.AdLink); } catch { } }
-                    break;
+                    {
+                        string adU = AdUrlWithUtm(AdUrlNow());
+                        if (adU.Length > 0) { AdHit("click"); try { Process.Start(adU); } catch { } }
+                        break;
+                    }
                 case ID_WMOVE_FLOAT: st.WidgetPinned = false; st.Save(); if (widget != null) widget.ApplyInputMode(); Invalidate(); break;
                 case ID_WMOVE_PIN: st.WidgetPinned = true; st.Save(); if (widget != null) widget.ApplyInputMode(); Invalidate(); break;
                 case ID_WMODE_TOPMOST: st.WidgetTop = true; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
@@ -1797,12 +1862,16 @@ namespace RestTimer
             int bottom = H - pad - hintH;
             if (bottom - top < 60) bottom = top + 60;
 
+            // строка рекламы на главном экране (admain=1): тонкая ссылка под кнопками
+            string adLine = (!running && st.AdEnabled && st.AdOnMain) ? AdTextNow() : "";
+            int adLineH = adLine.Length > 0 ? (int)(28 * s) : 0;
+
             if (!running)
             {
                 int[] mins = new int[] { 30, 45, 60 };
                 int gap = (int)(12 * s);                                // единый зазор между всеми кнопками
                 int smallH = Math.Max((int)(24 * s), (int)(30 * s));    // «Свернуть в трей» — пониже остальных
-                int bBottom = H - pad;                                  // низ доступной области
+                int bBottom = H - pad - adLineH;                        // низ доступной области
                 int avail = bBottom - top;
                 if (land)
                 {
@@ -1823,6 +1892,12 @@ namespace RestTimer
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad, y + i * (bh + gap), W - pad * 2, bh), mins[i], s));
                     hits.Add(HideHot(new Rectangle(pad, y + 3 * (bh + gap), W - pad * 2, smallH), s));
+                }
+                if (adLine.Length > 0)
+                {
+                    Rectangle alR = new Rectangle(pad, H - pad - adLineH + (int)(2 * s), W - pad * 2, adLineH - (int)(2 * s));
+                    DrawStr(g, "реклама · " + adLine, F(11.5f * s, false), hoverId == ID_AD ? th.Text : th.Muted, alR, StringAlignment.Center, StringAlignment.Center, true);
+                    hits.Add(new Hot { R = alR, Id = ID_AD });
                 }
             }
             else
@@ -1943,20 +2018,26 @@ namespace RestTimer
             AddToggle(g, pad, ref y, rowH, s, "Гасить монитор", st.MonitorOff, ID_MONOFF);
             AddToggle(g, pad, ref y, rowH, s, "Автозапуск с Windows", st.AutoStart, ID_AUTOSTART);
 
-            // --- место под рекламу: текст и ссылка задаются в ini (adtext / adlink)
-            int adH = (int)(54 * s);
-            Rectangle adR = new Rectangle(pad, y, W - pad * 2, adH);
-            using (GraphicsPath ap = BlackoutForm.Round(adR, 10 * s))
+            // --- рекламный блок: креативы ad1..ad9 = текст|ссылка (adenable=0 — скрыть целиком)
+            if (st.AdEnabled)
             {
-                using (SolidBrush ab = new SolidBrush(hoverId == ID_AD ? th.BtnHover : th.Btn)) g.FillPath(ab, ap);
-                using (Pen apen = new Pen(th.Border, 1.4f)) { apen.DashStyle = DashStyle.Dash; g.DrawPath(apen, ap); }
+                if (!adShownCounted) { adShownCounted = true; AdHit("imp"); }
+                int adH = (int)(54 * s);
+                Rectangle adR = new Rectangle(pad, y, W - pad * 2, adH);
+                using (GraphicsPath ap = BlackoutForm.Round(adR, 10 * s))
+                {
+                    using (SolidBrush ab = new SolidBrush(hoverId == ID_AD ? th.BtnHover : th.Btn)) g.FillPath(ab, ap);
+                    using (Pen apen = new Pen(th.Border, 1.4f)) { apen.DashStyle = DashStyle.Dash; g.DrawPath(apen, ap); }
+                }
+                DrawStr(g, "РЕКЛАМА", F(9 * s, true), th.Muted, new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(5 * s), adR.Width - (int)(20 * s), (int)(13 * s)), StringAlignment.Near, StringAlignment.Center, false);
+                string adText = AdTextNow();
+                bool adReal = adText.Length > 0;
+                if (!adReal) adText = "Здесь может быть ваша реклама";
+                DrawStr(g, adText, F(12.5f * s, false), adReal ? th.Text : th.Muted,
+                    new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(18 * s), adR.Width - (int)(20 * s), adR.Height - (int)(22 * s)), StringAlignment.Near, StringAlignment.Center, true);
+                hits.Add(new Hot { R = adR, Id = ID_AD });
+                y += adH + (int)(8 * s);
             }
-            DrawStr(g, "РЕКЛАМА", F(9 * s, true), th.Muted, new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(5 * s), adR.Width - (int)(20 * s), (int)(13 * s)), StringAlignment.Near, StringAlignment.Center, false);
-            string adText = st.AdText.Length > 0 ? st.AdText : "Здесь может быть ваша реклама";
-            DrawStr(g, adText, F(12.5f * s, false), st.AdText.Length > 0 ? th.Text : th.Muted,
-                new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(18 * s), adR.Width - (int)(20 * s), adR.Height - (int)(22 * s)), StringAlignment.Near, StringAlignment.Center, true);
-            hits.Add(new Hot { R = adR, Id = ID_AD });
-            y += adH + (int)(8 * s);
 
             DrawStr(g, "Настройки сохраняются автоматически", F(11 * s, false), th.Muted,
                 new Rectangle(pad, H - pad - (int)(24 * s), W - pad * 2, (int)(24 * s)), StringAlignment.Center, StringAlignment.Near, true);
