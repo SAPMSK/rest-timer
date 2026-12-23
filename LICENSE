@@ -1,21 +1,32 @@
-MIT License
+RestTimer — проприетарное программное обеспечение
+Copyright (c) 2026 RestTimer. Все права защищены / All rights reserved.
 
-Copyright (c) 2026 RestTimer contributors
+Этот файл заменяет прежнюю лицензию MIT.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Исключительные права на программу RestTimer (исходный код, исполняемый файл,
+   иконки, оформление, документацию — далее «Программа») принадлежат правообладателю.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Без письменного разрешения правообладателя запрещается:
+   - копировать, распространять, публиковать и передавать Программу третьим лицам
+     (в том числе выкладывать исходный код и exe в открытые репозитории и магазины);
+   - продавать, сдавать в аренду, лицензировать Программу или её части;
+   - изменять, декомпилировать, дизассемблировать Программу, создавать на её основе
+     производные продукты;
+   - удалять или изменять уведомления об авторских правах.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+3. Покупка лицензии (разовой или подписки) даёт Пользователю право использовать
+   Программу на своих устройствах в личных целях. Условия конкретной лицензии
+   (редакция Free / Pro, количество устройств, срок) определяются при покупке.
+
+4. Программа предоставляется «как есть» (AS IS). Правообладатель не несёт
+   ответственности за возможные убытки, связанные с её использованием, включая
+   потерю данных или несохранённые документы в приложениях.
+
+5. Нарушение этих условий влечёт ответственность в соответствии с законодательством.
+
+---
+RestTimer is proprietary software. Copyright (c) 2026. All rights reserved.
+No part of this software or its source code may be copied, published, distributed,
+sublicensed or sold without the prior written permission of the copyright holder.
+Licensed copies may be used for personal purposes on the licensee's own devices.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

@@ -89,6 +89,8 @@ namespace RestTimer
         public bool Widget = true;      // показывать цифровые часы обратного отсчёта на рабочем столе
         public bool WidgetTop = true;   // часы: true — поверх всех окон, false — только на рабочем столе
         public int WidgetX = -1, WidgetY = -1; // позиция часов (пиксели экрана)
+        public string AdText = "";       // текст в блоке рекламы на экране настроек (пусто — заглушка)
+        public string AdLink = "";       // ссылка, открывается по клику на блок рекламы
 
         string path;
 
@@ -113,7 +115,8 @@ namespace RestTimer
                         int eq = line.IndexOf('=');
                         if (eq < 0) continue;
                         string k = line.Substring(0, eq).Trim().ToLowerInvariant();
-                        string v = line.Substring(eq + 1).Trim().ToLowerInvariant();
+                        string val = line.Substring(eq + 1).Trim();
+                        string v = val.ToLowerInvariant();
                         switch (k)
                         {
                             case "theme": s.Light = (v == "light" || v == "1"); break;
@@ -130,6 +133,8 @@ namespace RestTimer
                             case "widgetmode": s.WidgetTop = (v != "desktop"); break;
                             case "widgetx": int wx; if (int.TryParse(v, out wx)) s.WidgetX = wx; break;
                             case "widgety": int wy; if (int.TryParse(v, out wy)) s.WidgetY = wy; break;
+                            case "adtext": s.AdText = val; break;
+                            case "adlink": s.AdLink = val; break;
                         }
                     }
                 }
@@ -162,6 +167,8 @@ namespace RestTimer
                 sb.AppendLine("widgetmode=" + (WidgetTop ? "topmost" : "desktop"));
                 sb.AppendLine("widgetx=" + WidgetX);
                 sb.AppendLine("widgety=" + WidgetY);
+                sb.AppendLine("adtext=" + AdText + "   # текст в блоке рекламы на экране настроек");
+                sb.AppendLine("adlink=" + AdLink + "   # ссылка, открывается по клику на блок рекламы");
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -860,6 +867,7 @@ namespace RestTimer
         const int ID_SOUND = 930, ID_MIN = 931, ID_MONOFF = 932, ID_AUTOSTART = 933;
         const int ID_SIG_PREV = 940, ID_SIG_NEXT = 941, ID_SIG_PLAY = 942, ID_WIDGET = 943;
         const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
+        const int ID_AD = 946;
 
         public MainForm()
         {
@@ -1490,6 +1498,9 @@ namespace RestTimer
                     st.Widget = !st.Widget; st.Save(); Invalidate();
                     if (!st.Widget) HideWidget(); else ShowWidget();
                     break;
+                case ID_AD:
+                    if (st.AdLink.Length > 0) { try { Process.Start(st.AdLink); } catch { } }
+                    break;
                 case ID_WMODE_TOPMOST: st.WidgetTop = true; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
                 case ID_WMODE_DESKTOP: st.WidgetTop = false; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
             }
@@ -1629,7 +1640,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + 16;
+            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + (54 + 8) + 16;
             return (int)(h * s);
         }
 
@@ -1696,6 +1707,21 @@ namespace RestTimer
             AddToggle(g, pad, ref y, rowH, s, "Сворачивать окна", st.MinimizeOthers, ID_MIN);
             AddToggle(g, pad, ref y, rowH, s, "Гасить монитор", st.MonitorOff, ID_MONOFF);
             AddToggle(g, pad, ref y, rowH, s, "Автозапуск с Windows", st.AutoStart, ID_AUTOSTART);
+
+            // --- место под рекламу: текст и ссылка задаются в ini (adtext / adlink)
+            int adH = (int)(54 * s);
+            Rectangle adR = new Rectangle(pad, y, W - pad * 2, adH);
+            using (GraphicsPath ap = BlackoutForm.Round(adR, 10 * s))
+            {
+                using (SolidBrush ab = new SolidBrush(hoverId == ID_AD ? th.BtnHover : th.Btn)) g.FillPath(ab, ap);
+                using (Pen apen = new Pen(th.Border, 1.4f)) { apen.DashStyle = DashStyle.Dash; g.DrawPath(apen, ap); }
+            }
+            DrawStr(g, "РЕКЛАМА", F(9 * s, true), th.Muted, new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(5 * s), adR.Width - (int)(20 * s), (int)(13 * s)), StringAlignment.Near, StringAlignment.Center, false);
+            string adText = st.AdText.Length > 0 ? st.AdText : "Здесь может быть ваша реклама";
+            DrawStr(g, adText, F(12.5f * s, false), st.AdText.Length > 0 ? th.Text : th.Muted,
+                new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(18 * s), adR.Width - (int)(20 * s), adR.Height - (int)(22 * s)), StringAlignment.Near, StringAlignment.Center, true);
+            hits.Add(new Hot { R = adR, Id = ID_AD });
+            y += adH + (int)(8 * s);
 
             DrawStr(g, "Настройки сохраняются автоматически", F(11 * s, false), th.Muted,
                 new Rectangle(pad, H - pad - (int)(24 * s), W - pad * 2, (int)(24 * s)), StringAlignment.Center, StringAlignment.Near, true);
