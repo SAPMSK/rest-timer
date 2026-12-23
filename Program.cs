@@ -694,12 +694,21 @@ namespace RestTimer
             ApplyMode();
             if (!Visible) Show();
             Render();
+            EnsureTopmost();
         }
 
         public void Refresh1()
         {
             leftSec = Math.Max(0, (until - DateTime.Now).TotalSeconds);
             Render();
+        }
+
+        // В режиме «поверх всех окон» периодически поднимаем часы на самый верх группы
+        // topmost-окон: иначе другие всегда-сверху оверлеи (календари, часы, панели) их перекрывают.
+        public void EnsureTopmost()
+        {
+            if (!st.WidgetTop || !IsHandleCreated || !Visible) return;
+            Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
 
         // «Поверх всех окон» или «только на рабочем столе»
@@ -1088,6 +1097,7 @@ namespace RestTimer
         void Tick_Tick(object sender, EventArgs e)
         {
             if (!running) { tick.Stop(); return; }
+            if (widget != null && widget.Visible) widget.EnsureTopmost();   // не даём другим оверлеям перекрыть часы
             TimeSpan left = deadline - DateTime.Now;
             if (left.TotalMilliseconds <= 0)
             {
