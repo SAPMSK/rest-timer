@@ -49,6 +49,26 @@ namespace RestTimer
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
 
+        // Классический WorkerW, в котором живут значки рабочего стола (Win10 / часть сборок Win11).
+        // Если его нет — вернёт IntPtr.Zero.
+        public static IntPtr FindDesktopWorkerW()
+        {
+            IntPtr progman = FindWindow("Progman", null);
+            if (progman != IntPtr.Zero) { IntPtr res; SendMessageTimeout(progman, 0x052C, new IntPtr(0xD), IntPtr.Zero, 0, 1000, out res); }
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr l)
+            {
+                IntPtr she = FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (she != IntPtr.Zero)
+                {
+                    IntPtr w = FindWindowEx(IntPtr.Zero, h, "WorkerW", null);
+                    if (w != IntPtr.Zero) { found = w; return false; }
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
         public const int SW_RESTORE = 9;
         public const int SW_MINIMIZE = 6;
         public const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002;
@@ -65,6 +85,10 @@ namespace RestTimer
         public bool MinimizeOthers = true; // сворачивать окна других программ по окончании таймера
         public bool MonitorOff;         // реально гасить монитор (мышь его разбудит)
         public bool AutoStart;          // автозапуск с Windows
+        public int Signal;              // выбранный сигнал (индекс в Signals.Names)
+        public bool Widget = true;      // показывать цифровые часы обратного отсчёта на рабочем столе
+        public bool WidgetTop = true;   // часы: true — поверх всех окон, false — только на рабочем столе
+        public int WidgetX = -1, WidgetY = -1; // позиция часов (пиксели экрана)
 
         string path;
 
@@ -98,6 +122,14 @@ namespace RestTimer
                             case "minimize": s.MinimizeOthers = Bool(v, true); break;
                             case "monitoroff": s.MonitorOff = Bool(v, false); break;
                             case "autostart": s.AutoStart = Bool(v, false); break;
+                            case "signal":
+                                int sig;
+                                if (int.TryParse(v, out sig) && sig >= 0 && sig < Signals.Names.Length) s.Signal = sig;
+                                break;
+                            case "widget": s.Widget = Bool(v, true); break;
+                            case "widgetmode": s.WidgetTop = (v != "desktop"); break;
+                            case "widgetx": int wx; if (int.TryParse(v, out wx)) s.WidgetX = wx; break;
+                            case "widgety": int wy; if (int.TryParse(v, out wy)) s.WidgetY = wy; break;
                         }
                     }
                 }
@@ -125,6 +157,11 @@ namespace RestTimer
                 sb.AppendLine("minimize=" + (MinimizeOthers ? "1" : "0"));
                 sb.AppendLine("monitoroff=" + (MonitorOff ? "1" : "0"));
                 sb.AppendLine("autostart=" + (AutoStart ? "1" : "0"));
+                sb.AppendLine("signal=" + Signal + "   # 0 Мягкий, 1 Будильник, 2 Колокол, 3 Гонг, 4 Пик-пик");
+                sb.AppendLine("widget=" + (Widget ? "1" : "0"));
+                sb.AppendLine("widgetmode=" + (WidgetTop ? "topmost" : "desktop"));
+                sb.AppendLine("widgetx=" + WidgetX);
+                sb.AppendLine("widgety=" + WidgetY);
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -173,6 +210,125 @@ namespace RestTimer
         }
     }
 
+    // ------------------------------------------------------------- сигналы
+    // Звуки синтезируются в памяти (WAV, 16 бит, моно, 22050 Гц) — никаких
+    // приложенных mp3/wav, exe остаётся крошечным. Выбор — в настройках.
+    static class Signals
+    {
+        public static readonly string[] Names = new string[] { "Мягкий", "Будильник", "Колокол", "Гонг", "Пик-пик" };
+        const int Rate = 22050;
+
+        static System.Media.SoundPlayer player;
+
+        public static void Play(int index)
+        {
+            try
+            {
+                Stop();
+                player = new System.Media.SoundPlayer(new MemoryStream(Build(index)));
+                player.Play();
+            }
+            catch { }
+        }
+
+        public static void Stop()
+        {
+            try { if (player != null) { player.Stop(); player.Dispose(); player = null; } } catch { }
+        }
+
+        static byte[] Build(int index)
+        {
+            double[] a = new double[Rate * 4];
+            int used = 0;
+            switch (index)
+            {
+                case 0: // «Мягкий» — три нежных тона вверх: ми — соль — до
+                    used = Note(a, 0.00, 0.55, 659.25, 0.55, 3.2, 0.012, 0.0);
+                    used = Note(a, 0.17, 0.55, 783.99, 0.55, 3.2, 0.012, 0.0);
+                    used = Note(a, 0.34, 0.95, 1046.50, 0.60, 2.6, 0.012, 0.0);
+                    break;
+                case 1: // «Будильник» — классические двойные пики
+                    for (int g = 0; g < 3; g++)
+                    {
+                        double t0 = g * 0.66;
+                        used = Note(a, t0, 0.22, 880.0, 0.50, 0.0, 0.006, 0.34);
+                        used = Note(a, t0 + 0.26, 0.22, 880.0, 0.50, 0.0, 0.006, 0.34);
+                    }
+                    break;
+                case 2: // «Колокол» — два удара с негармоническими обертонами
+                    for (int k = 0; k < 2; k++)
+                    {
+                        double t0 = k * 0.55;
+                        used = Note(a, t0, 1.40, 660.0, 0.50, 3.4, 0.004, 0.0);
+                        used = Note(a, t0, 1.40, 660.0 * 2.76, 0.22, 6.0, 0.004, 0.0);
+                        used = Note(a, t0, 1.40, 660.0 * 5.40, 0.10, 9.0, 0.004, 0.0);
+                        used = Note(a, t0, 0.30, 1320.0, 0.18, 14.0, 0.002, 0.0);
+                    }
+                    break;
+                case 3: // «Гонг» — низкий и долгий
+                    used = Note(a, 0.00, 2.60, 147.0, 0.55, 1.5, 0.060, 0.18);
+                    used = Note(a, 0.00, 2.60, 220.5, 0.30, 2.2, 0.060, 0.0);
+                    used = Note(a, 0.00, 1.20, 441.0, 0.16, 5.0, 0.020, 0.0);
+                    break;
+                default: // «Пик-пик» — три коротких высоких сигнала
+                    for (int k = 0; k < 3; k++)
+                        used = Note(a, k * 0.13, 0.075, 2489.0, 0.45, 0.0, 0.002, 0.25);
+                    break;
+            }
+
+            // фактическая длина — по последнему ненулевому сэмплу (нота могла быть короче предыдущей)
+            used = a.Length;
+            while (used > 0 && Math.Abs(a[used - 1]) < 1e-5) used--;
+
+            double peak = 0.0001;
+            for (int i = 0; i < used; i++) { double v = Math.Abs(a[i]); if (v > peak) peak = v; }
+            double k2 = 0.88 / peak;
+
+            int bytes = used * 2;
+            byte[] wav = new byte[44 + bytes];
+            using (MemoryStream ms = new MemoryStream(wav))
+            using (BinaryWriter w = new BinaryWriter(ms))
+            {
+                w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(Encoding.ASCII.GetBytes("WAVE"));
+                w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16);
+                w.Write((short)1); w.Write((short)1); w.Write(Rate); w.Write(Rate * 2); w.Write((short)2); w.Write((short)16);
+                w.Write(Encoding.ASCII.GetBytes("data")); w.Write(bytes);
+                for (int i = 0; i < used; i++)
+                {
+                    double v = a[i] * k2;
+                    if (v > 1.0) v = 1.0;
+                    if (v < -1.0) v = -1.0;
+                    w.Write((short)(v * 32000));
+                }
+            }
+            return wav;
+        }
+
+        // Одна нота: f — частота (Гц), amp — громкость, decay — затухание (1/с),
+        // attack — длительность атаки (с), h3 — доля 3-й гармоники (тембр)
+        static int Note(double[] a, double start, double dur, double f, double amp, double decay, double attack, double h3)
+        {
+            int i0 = (int)(start * Rate);
+            int n = (int)(dur * Rate);
+            double ph = 2 * Math.PI * f;
+            for (int i = 0; i < n; i++)
+            {
+                double t = i / (double)Rate;
+                double env = 1.0;
+                if (attack > 0 && t < attack) env = t / attack;
+                if (decay > 0) env *= Math.Exp(-decay * t);
+                double tail = (dur - t) / 0.02;
+                if (tail < 1.0) env *= (tail < 0 ? 0 : tail);
+                if (env <= 0) continue;
+                double s = Math.Sin(ph * t);
+                if (h3 > 0) s += h3 * Math.Sin(3 * ph * t);
+                int idx = i0 + i;
+                if (idx < a.Length) a[idx] += amp * env * s;
+            }
+            int end = i0 + n;
+            return end > a.Length ? a.Length : end;
+        }
+    }
     // ---------------------------------------------------------- элемент «кнопка»
     class Hot
     {
@@ -434,6 +590,239 @@ namespace RestTimer
         }
     }
 
+    // ====================================================== часы обратного отсчёта
+    // Маленькие полупрозрачные цифровые часы на рабочем столе: показывают остаток минут.
+    // Не забирают фокус, перетаскиваются мышью, позиция запоминается.
+    // Режим — «поверх всех окон» или «только на рабочем столе» (переключается в настройках).
+    class CountdownForm : Form
+    {
+        Settings st;
+        Theme th;
+        int minutes = 30;
+        DateTime until;
+        double totalSec, leftSec;
+        bool hover, dragging, moved;
+        Point downScreen, downLoc;
+        IntPtr desktopParent = IntPtr.Zero;
+
+        public event EventHandler OpenRequested;
+
+        public CountdownForm(Settings s, Theme t)
+        {
+            st = s; th = t;
+            Text = "Таймер: отсчёт";
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = th.Card;
+            Cursor = Cursors.SizeAll;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+
+            IntPtr force = Handle;   // создаём окно, чтобы узнать DPI монитора
+            float dpi = Dpi();
+            Size = new Size((int)(124 * dpi), (int)(54 * dpi));
+            Opacity = 0.82;          // полупрозрачные
+            PlaceDefault(dpi);
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x08000000 | 0x00000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+                return cp;
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x0021) { m.Result = (IntPtr)3; return; } // WM_MOUSEACTIVATE -> MA_NOACTIVATE
+            base.WndProc(ref m);
+        }
+
+        float Dpi()
+        {
+            try { uint d = Native.GetDpiForWindow(Handle); if (d >= 96) return d / 96f; } catch { }
+            return 1f;
+        }
+
+        void PlaceDefault(float dpi)
+        {
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int x = wa.Right - Width - (int)(14 * dpi);
+            int y = wa.Top + (int)(14 * dpi);
+            if (st.WidgetX >= 0 && st.WidgetY >= 0)
+            {
+                Rectangle r = new Rectangle(st.WidgetX, st.WidgetY, Width, Height);
+                foreach (Screen sc in Screen.AllScreens) if (sc.WorkingArea.IntersectsWith(r)) { x = st.WidgetX; y = st.WidgetY; break; }
+            }
+            Location = new Point(x, y);
+        }
+
+        public void SetTheme(Theme t) { th = t; BackColor = t.Card; Invalidate(); }
+
+        public void ShowTimer(int mins, DateTime deadline)
+        {
+            minutes = mins; until = deadline;
+            totalSec = Math.Max(1, mins * 60.0);
+            leftSec = Math.Max(0, (until - DateTime.Now).TotalSeconds);
+            ApplyMode();
+            if (!Visible) Show();
+            Invalidate();
+        }
+
+        public void Refresh1()
+        {
+            leftSec = Math.Max(0, (until - DateTime.Now).TotalSeconds);
+            Invalidate();
+        }
+
+        // «Поверх всех окон» или «только на рабочем столе»
+        public void ApplyMode()
+        {
+            if (st.WidgetTop)
+            {
+                DetachFromDesktop();
+                TopMost = true;
+            }
+            else
+            {
+                TopMost = false;
+                AttachToDesktop();
+                if (desktopParent == IntPtr.Zero && IsHandleCreated && Visible)
+                    Native.SetWindowPos(Handle, Native.HWND_BOTTOM, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
+        }
+
+        void AttachToDesktop()
+        {
+            if (desktopParent != IntPtr.Zero && Native.GetParent(Handle) == desktopParent) return;
+            IntPtr workerw = Native.FindDesktopWorkerW();
+            if (workerw == IntPtr.Zero) return;
+            Point loc = Location; Size sz = Size;
+            if (Native.SetParent(Handle, workerw) != IntPtr.Zero)
+            {
+                desktopParent = workerw;
+                Native.SetWindowPos(Handle, IntPtr.Zero, loc.X, loc.Y, sz.Width, sz.Height, Native.SWP_NOACTIVATE | 0x0040);
+            }
+        }
+
+        void DetachFromDesktop()
+        {
+            if (desktopParent == IntPtr.Zero) return;
+            Rectangle b = Bounds;
+            Native.SetParent(Handle, IntPtr.Zero);
+            desktopParent = IntPtr.Zero;
+            Bounds = b;
+        }
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); UpdateShape(); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); UpdateShape(); }
+
+        void UpdateShape()
+        {
+            try
+            {
+                using (GraphicsPath p = BlackoutForm.Round(new Rectangle(0, 0, Width, Height), 13 * Dpi()))
+                {
+                    Region old = Region;
+                    Region = new Region(p);
+                    if (old != null) old.Dispose();
+                }
+            }
+            catch { }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            float dpi = Dpi();
+            int W = Width, H = Height;
+
+            using (GraphicsPath p = BlackoutForm.Round(new Rectangle(0, 0, W - 1, H - 1), 13 * dpi))
+            {
+                using (SolidBrush b = new SolidBrush(th.Card)) g.FillPath(b, p);
+                using (Pen pen = new Pen(hover ? th.Accent : th.Border, Math.Max(1.1f, 1.3f * dpi))) g.DrawPath(pen, p);
+            }
+
+            int minsLeft = (int)Math.Ceiling(leftSec / 60.0);   // только минуты, без секунд
+
+            using (Font fMain = new Font("Segoe UI", 19 * dpi, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font fSub = new Font("Segoe UI", 10 * dpi, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (StringFormat sf = new StringFormat())
+            using (SolidBrush bText = new SolidBrush(th.Text))
+            using (SolidBrush bMuted = new SolidBrush(th.Muted))
+            {
+                sf.Alignment = StringAlignment.Center;
+                sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                g.DrawString(minsLeft + " мин", fMain, bText, new RectangleF(0, 2 * dpi, W, 30 * dpi), sf);
+                g.DrawString("до " + until.ToString("HH:mm"), fSub, bMuted, new RectangleF(0, 31 * dpi, W, 14 * dpi), sf);
+            }
+
+            // тонкая полоска прогресса
+            float frac = (float)Math.Max(0, Math.Min(1, leftSec / totalSec));
+            float lx = 10 * dpi, ly = H - 7 * dpi, lw = W - 20 * dpi, lh = Math.Max(1.6f, 2.2f * dpi);
+            using (SolidBrush tr = new SolidBrush(th.TrackOff)) g.FillRectangle(tr, lx, ly, lw, lh);
+            using (SolidBrush fl = new SolidBrush(th.Accent)) g.FillRectangle(fl, lx, ly, lw * frac, lh);
+        }
+
+        // --- мышь: перетаскивание, клик — открыть окно таймера
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Opacity = 0.97; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Opacity = 0.82; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                dragging = true; moved = false;
+                downScreen = Cursor.Position; downLoc = Location;
+                Capture = true;
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                Point cur = Cursor.Position;
+                int dx = cur.X - downScreen.X, dy = cur.Y - downScreen.Y;
+                if (!moved && (Math.Abs(dx) > 3 || Math.Abs(dy) > 3)) moved = true;
+                if (moved) Location = new Point(downLoc.X + dx, downLoc.Y + dy);
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && dragging)
+            {
+                dragging = false;
+                Capture = false;
+                if (moved) { st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
+                else if (OpenRequested != null) OpenRequested(this, EventArgs.Empty);
+            }
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            if (!Capture && dragging)
+            {
+                dragging = false;
+                if (moved) { st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
+            }
+            base.OnMouseCaptureChanged(e);
+        }
+    }
     // ================================================================ главное окно
     class MainForm : Form
     {
@@ -448,12 +837,14 @@ namespace RestTimer
         DateTime deadline;
         bool running;
         int lastMinute = -1;
+        int runMinutes;
 
         bool settingsOpen;
         bool exiting;
         bool balloonShown;
 
         BlackoutForm blackout;
+        CountdownForm widget;
         List<IntPtr> minimized = new List<IntPtr>();
 
         List<Hot> hits = new List<Hot>();
@@ -467,6 +858,8 @@ namespace RestTimer
         const int ID_THEME0 = 910, ID_THEME1 = 911;
         const int ID_MODE0 = 920, ID_MODE1 = 921, ID_MODE2 = 922;
         const int ID_SOUND = 930, ID_MIN = 931, ID_MONOFF = 932, ID_AUTOSTART = 933;
+        const int ID_SIG_PREV = 940, ID_SIG_NEXT = 941, ID_SIG_PLAY = 942, ID_WIDGET = 943;
+        const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
 
         public MainForm()
         {
@@ -500,7 +893,7 @@ namespace RestTimer
             {
                 string l = a.ToLowerInvariant();
                 if (l == "/min") startHidden = true;
-                if (l == "/settings") { settingsOpen = true; }
+                if (l == "/settings") { settingsOpen = true; EnsureSettingsHeight(); }
                 if (l == "/end")
                 {
                     System.Windows.Forms.Timer one = new System.Windows.Forms.Timer();
@@ -616,13 +1009,20 @@ namespace RestTimer
         void StartTimer(int minutes)
         {
             running = true;
+            runMinutes = minutes;
             deadline = DateTime.Now.AddMinutes(minutes);
             lastMinute = -1;
             tick.Interval = 1000;
             tick.Start();
             UpdateTray();
             HideToTray();
-            try { tray.ShowBalloonTip(3000, "Таймер на " + minutes + " мин", "Я спрятался в трей. Экран погаснет в " + deadline.ToString("HH:mm") + ".", ToolTipIcon.Info); } catch { }
+            ShowWidget();     // маленькие цифровые часы обратного отсчёта на рабочем столе
+            try
+            {
+                tray.ShowBalloonTip(5000, "Таймер на " + minutes + " мин",
+                    "Экран погаснет через " + minutes + " минут. Я спрячусь в трее.", ToolTipIcon.Info);
+            }
+            catch { }
             Recalc();
             if (Visible) Invalidate();
         }
@@ -632,8 +1032,31 @@ namespace RestTimer
             running = false;
             tick.Stop();
             UpdateTray();
+            HideWidget();
             Recalc();
             if (Visible) Invalidate();
+        }
+
+        // ---------------------------------------------- часы обратного отсчёта
+        void ShowWidget()
+        {
+            if (!st.Widget || !running) return;
+            if (widget == null)
+            {
+                widget = new CountdownForm(st, Theme.Get(st.Light));
+                widget.OpenRequested += delegate { ShowFromTray(); };
+            }
+            widget.ShowTimer(runMinutes, deadline);
+        }
+
+        void HideWidget()
+        {
+            if (widget != null && widget.Visible) widget.Hide();
+        }
+
+        void RefreshWidget()
+        {
+            if (widget != null && widget.Visible) widget.Refresh1();
         }
 
         void Tick_Tick(object sender, EventArgs e)
@@ -652,6 +1075,7 @@ namespace RestTimer
             {
                 lastMinute = m;
                 UpdateTray();
+                RefreshWidget();
                 if (Visible) Invalidate();
             }
         }
@@ -663,16 +1087,12 @@ namespace RestTimer
             tick.Stop();
             UpdateTray();
 
-            if (st.Sound) PlaySound();
+            HideWidget();
+            if (st.Sound) Signals.Play(st.Signal);
 
             if (st.MinimizeOthers) MinimizeOtherWindows();
             HideToTray();
             ShowBlackout();
-        }
-
-        void PlaySound()
-        {
-            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
         }
 
         // ---------------------------------------------------- затемнение экрана
@@ -888,6 +1308,8 @@ namespace RestTimer
                 RestoreWindows();
             }
             tick.Stop();
+            Signals.Stop();
+            if (widget != null) { try { widget.Close(); widget.Dispose(); } catch { } widget = null; }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             Close();
             Application.Exit();
@@ -1061,6 +1483,15 @@ namespace RestTimer
                 case ID_MIN: st.MinimizeOthers = !st.MinimizeOthers; st.Save(); Invalidate(); break;
                 case ID_MONOFF: st.MonitorOff = !st.MonitorOff; st.Save(); Invalidate(); break;
                 case ID_AUTOSTART: st.AutoStart = !st.AutoStart; ApplyAutoStart(); st.Save(); Invalidate(); break;
+                case ID_SIG_PREV: st.Signal = (st.Signal + Signals.Names.Length - 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal); Invalidate(); break;
+                case ID_SIG_NEXT: st.Signal = (st.Signal + 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal); Invalidate(); break;
+                case ID_SIG_PLAY: Signals.Play(st.Signal); break;
+                case ID_WIDGET:
+                    st.Widget = !st.Widget; st.Save(); Invalidate();
+                    if (!st.Widget) HideWidget(); else ShowWidget();
+                    break;
+                case ID_WMODE_TOPMOST: st.WidgetTop = true; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
+                case ID_WMODE_DESKTOP: st.WidgetTop = false; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
             }
         }
 
@@ -1069,6 +1500,7 @@ namespace RestTimer
             st.Save();
             th = Theme.Get(st.Light);
             BackColor = th.Bg;
+            if (widget != null) widget.SetTheme(th);
             Invalidate();
         }
 
@@ -1197,7 +1629,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + 34 + 6 + 20 + 34 + 8 + 4 * (34 + 4) + 16;
+            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + 16;
             return (int)(h * s);
         }
 
@@ -1205,7 +1637,7 @@ namespace RestTimer
         {
             float dpi = Dpi();
             float s = Math.Max(0.82f, Math.Min(1.5f, ClientSize.Width / dpi / 292f)) * dpi;
-            int need = SettingsHeight(s) + (int)(8 * s);
+            int need = SettingsHeight(s) + (int)(30 * s);
             Rectangle wa = Screen.FromControl(this).WorkingArea;
             int maxH = Math.Max(wa.Height - 40, MinimumSize.Height);
             if (ClientSize.Height < need)
@@ -1248,14 +1680,40 @@ namespace RestTimer
                 hits.Add(SegHot(new Rectangle(pad + i * (sw + (int)(4 * s)), y, sw, sh), modeNames[i], ID_MODE0 + i, st.Mode == i, s));
             y += sh + (int)(8 * s);
 
-            // --- переключатели
+            // --- переключатели и выбор сигнала
             AddToggle(g, pad, ref y, rowH, s, "Звук уведомления", st.Sound, ID_SOUND);
+            AddSignalRow(g, pad, ref y, rowH, s);
+            AddToggle(g, pad, ref y, rowH, s, "Часы на столе", st.Widget, ID_WIDGET);
+
+            // режим часов: поверх всех окон или только на рабочем столе
+            int cw = (W - pad * 2 - (int)(6 * s)) / 2;
+            int ch = (int)(26 * s);
+            string[] wmodes = new string[] { "Поверх окон", "Только на столе" };
+            for (int i = 0; i < 2; i++)
+                hits.Add(SegHot(new Rectangle(pad + i * (cw + (int)(6 * s)), y, cw, ch), wmodes[i], ID_WMODE_TOPMOST + i, (i == 0) == st.WidgetTop, s));
+            y += ch + (int)(8 * s);
+
             AddToggle(g, pad, ref y, rowH, s, "Сворачивать окна", st.MinimizeOthers, ID_MIN);
             AddToggle(g, pad, ref y, rowH, s, "Гасить монитор", st.MonitorOff, ID_MONOFF);
             AddToggle(g, pad, ref y, rowH, s, "Автозапуск с Windows", st.AutoStart, ID_AUTOSTART);
 
-            DrawStr(g, "Настройки сохраняются в RestTimer.ini рядом с программой", F(11 * s, false), th.Muted,
-                new Rectangle(pad, H - pad - (int)(26 * s), W - pad * 2, (int)(26 * s)), StringAlignment.Center, StringAlignment.Near, true);
+            DrawStr(g, "Настройки сохраняются автоматически", F(11 * s, false), th.Muted,
+                new Rectangle(pad, H - pad - (int)(24 * s), W - pad * 2, (int)(24 * s)), StringAlignment.Center, StringAlignment.Near, true);
+        }
+
+        void AddSignalRow(Graphics g, int pad, ref int y, int rowH, float s)
+        {
+            int W = ClientSize.Width;
+            DrawStr(g, "Сигнал", F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+
+            int arrowW = (int)(26 * s), h = (int)(28 * s), nameW = (int)(106 * s);
+            int cy = y + (rowH - h) / 2;
+            int right = W - pad;
+
+            hits.Add(new Hot { R = new Rectangle(right - arrowW, cy, arrowW, h), Id = ID_SIG_NEXT, Text = "›", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
+            hits.Add(new Hot { R = new Rectangle(right - arrowW - nameW, cy, nameW, h), Id = ID_SIG_PLAY, Text = Signals.Names[st.Signal], FontPx = 13 * s, Bold = false, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
+            hits.Add(new Hot { R = new Rectangle(right - arrowW * 2 - nameW, cy, arrowW, h), Id = ID_SIG_PREV, Text = "‹", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
+            y += rowH + (int)(4 * s);
         }
 
         void AddToggle(Graphics g, int pad, ref int y, int rowH, float s, string label, bool on, int id)
