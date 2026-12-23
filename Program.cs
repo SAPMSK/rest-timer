@@ -2320,7 +2320,7 @@ namespace RestTimer
                     int twL = (W - pad * 2 - gap) / 2;
                     hits.Add(ThinHot(new Rectangle(pad, y + bh + gap, twL, smallH), s, Loc.T("Своё время"), ID_CUSTOM));
                     hits.Add(ThinHot(new Rectangle(pad + twL + gap, y + bh + gap, W - pad * 2 - twL - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
-                    if (adBar) hits.Add(ThinHot(new Rectangle(pad, y + bh + gap + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD));
+                    if (adBar) { Hot adH = ThinHot(new Rectangle(pad, y + bh + gap + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD); adH.FontPx = Math.Min(smallH * 0.24f, 7f * s); hits.Add(adH); }
                 }
                 else
                 {
@@ -2332,7 +2332,7 @@ namespace RestTimer
                     int twP = (W - pad * 2 - gap) / 2;
                     hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap), twP, smallH), s, Loc.T("Своё время"), ID_CUSTOM));
                     hits.Add(ThinHot(new Rectangle(pad + twP + gap, y + 3 * (bh + gap), W - pad * 2 - twP - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
-                    if (adBar) hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap) + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD));
+                    if (adBar) { Hot adH = ThinHot(new Rectangle(pad, y + 3 * (bh + gap) + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD); adH.FontPx = Math.Min(smallH * 0.24f, 7f * s); hits.Add(adH); }
                 }
             }
             else
