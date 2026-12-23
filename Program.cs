@@ -625,6 +625,7 @@ namespace RestTimer
         double leftSec;
         bool dragging, moved;
         Point downScreen, downLoc;
+        Point restPos;           // последняя «нормальная» позиция (куда вернуть после сворачивания)
         IntPtr desktopParent = IntPtr.Zero;
 
         public event EventHandler OpenRequested;
@@ -645,6 +646,7 @@ namespace RestTimer
             float dpi = Dpi();
             Size = new Size((int)(120 * dpi), (int)(50 * dpi));
             PlaceDefault(dpi);
+            restPos = Location;
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
@@ -750,8 +752,34 @@ namespace RestTimer
             Bounds = b;
         }
 
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Render(); }
-        protected override void OnMove(EventArgs e) { base.OnMove(e); Render(); }
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            // «Свернуть все окна» (Win+D / Win+M) и любое сворачивание не должны прятать часы:
+            // сразу возвращаем их на прежнее место.
+            if (WindowState == FormWindowState.Minimized)
+            {
+                Unminimize();
+                return;
+            }
+            Render();
+        }
+
+        void Unminimize()
+        {
+            Native.ShowWindow(Handle, 4 /* SW_SHOWNOACTIVATE */);
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Location = restPos;
+            EnsureTopmost();
+            Render();
+        }
+
+        protected override void OnMove(EventArgs e)
+        {
+            base.OnMove(e);
+            Render();
+        }
         protected override void OnPaint(PaintEventArgs e) { Render(); }
         protected override void OnPaintBackground(PaintEventArgs e) { }
 
@@ -841,7 +869,7 @@ namespace RestTimer
             {
                 dragging = false;
                 Capture = false;
-                if (moved) { st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
+                if (moved) { restPos = Location; st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
                 else if (OpenRequested != null) OpenRequested(this, EventArgs.Empty);
             }
             base.OnMouseUp(e);
@@ -852,7 +880,7 @@ namespace RestTimer
             if (!Capture && dragging)
             {
                 dragging = false;
-                if (moved) { st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
+                if (moved) { restPos = Location; st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
             }
             base.OnMouseCaptureChanged(e);
         }
