@@ -113,6 +113,8 @@ namespace RestTimer
         public int CustomMinutes = 45;   // «Своё…» — последнее своё значение, минут
         public bool Hotkey = true;       // глобальный хоткей Ctrl+Alt+R — быстрый запуск таймера
         public int HotkeyMinutes = 45;   // на сколько минут запускает хоткей
+        public int SoundVolume = 100;    // громкость сигнала, %
+        public string SoundFile = "";    // свой wav вместо встроенного сигнала (пусто — встроенный)
 
         string path;
 
@@ -140,6 +142,7 @@ namespace RestTimer
                         string val = line.Substring(eq + 1).Trim();
                         int hash = val.IndexOf(" #");
                         if (hash >= 0) val = val.Substring(0, hash).Trim();   // отрезаем комментарий в конце строки
+                        if (val.StartsWith("#")) val = "";                    // пустое значение + комментарий
                         string v = val.ToLowerInvariant();
                         switch (k)
                         {
@@ -166,6 +169,8 @@ namespace RestTimer
                             case "customminutes": int cm; if (int.TryParse(v, out cm) && cm >= 1 && cm <= 600) s.CustomMinutes = cm; break;
                             case "hotkey": s.Hotkey = Bool(v, true); break;
                             case "hotkeymin": int hm; if (int.TryParse(v, out hm) && hm >= 1 && hm <= 600) s.HotkeyMinutes = hm; break;
+                            case "volume": int vol; if (int.TryParse(v, out vol) && vol >= 0 && vol <= 100) s.SoundVolume = vol; break;
+                            case "soundfile": s.SoundFile = val; break;
                             default:
                                 // креативы: ad1=текст|ссылка ... ad9=...
                                 if (k.Length == 3 && k.StartsWith("ad") && k[2] >= '1' && k[2] <= '9') s.Ads.Add(val);
@@ -212,6 +217,8 @@ namespace RestTimer
                 sb.AppendLine("customminutes=" + CustomMinutes + "   # последнее значение кнопки «Своё…»");
                 sb.AppendLine("hotkey=" + (Hotkey ? "1" : "0") + "   # Ctrl+Alt+R — быстрый запуск таймера");
                 sb.AppendLine("hotkeymin=" + HotkeyMinutes + "   # на сколько минут запускает хоткей");
+                sb.AppendLine("volume=" + SoundVolume + "   # громкость сигнала, %");
+                sb.AppendLine("soundfile=" + SoundFile + "   # свой wav (пусто — встроенный сигнал)");
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -272,13 +279,42 @@ namespace RestTimer
 
         public static void Play(int index)
         {
+            Play(index, 100, "");
+        }
+
+        // volume: 0..100; file: путь к своему wav (пусто — встроенный сигнал)
+        public static void Play(int index, int volume, string file)
+        {
             try
             {
                 Stop();
-                player = new System.Media.SoundPlayer(new MemoryStream(Build(index)));
+                if (volume < 0) volume = 0;
+                if (volume > 100) volume = 100;
+                if (file != null && file.Length > 0 && File.Exists(file))
+                {
+                    player = new System.Media.SoundPlayer(file);
+                    player.Play();
+                    return;
+                }
+                byte[] wav = Build(index);
+                if (volume != 100) Scale(wav, volume);
+                player = new System.Media.SoundPlayer(new MemoryStream(wav));
                 player.Play();
             }
             catch { }
+        }
+
+        // масштабируем 16-битный моно-PCM (заголовок WAV — 44 байта)
+        static void Scale(byte[] wav, int volume)
+        {
+            double k = volume / 100.0;
+            for (int i = 44; i + 1 < wav.Length; i += 2)
+            {
+                short v = (short)(wav[i] | (wav[i + 1] << 8));
+                v = (short)(v * k);
+                wav[i] = (byte)(v & 0xFF);
+                wav[i + 1] = (byte)((v >> 8) & 0xFF);
+            }
         }
 
         public static void Stop()
@@ -1081,7 +1117,7 @@ namespace RestTimer
         const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
         const int ID_WMOVE_FLOAT = 947, ID_WMOVE_PIN = 948;
         const int ID_AD = 946;
-        const int ID_CUSTOM = 950, ID_PAUSE = 951;
+        const int ID_CUSTOM = 950, ID_PAUSE = 951, ID_VOLUME = 952, ID_SNDFILE = 953;
         const int HOTKEY_ID = 0x5254, WM_HOTKEY = 0x0312;
 
         public MainForm()
@@ -1401,7 +1437,7 @@ namespace RestTimer
             UpdateTray();
 
             HideWidget();
-            if (st.Sound) Signals.Play(st.Signal);
+            if (st.Sound) Signals.Play(st.Signal, st.SoundVolume, st.SoundFile);
 
             if (st.MinimizeOthers) MinimizeOtherWindows();
             HideToTray();
@@ -1832,6 +1868,27 @@ namespace RestTimer
                 case ID_CANCEL: CancelTimer(); break;
                 case ID_HIDE: HideToTray(); break;
                 case ID_PAUSE: TogglePause(); break;
+                case ID_VOLUME:
+                    {
+                        int[] steps = new int[] { 20, 40, 60, 80, 100 };
+                        int next = steps[0];   // после 100% — снова 20%
+                        for (int i = 0; i < steps.Length; i++) if (steps[i] > st.SoundVolume) { next = steps[i]; break; }
+                        st.SoundVolume = next; st.Save();
+                        Signals.Play(st.Signal, st.SoundVolume, st.SoundFile);
+                        Invalidate();
+                        break;
+                    }
+                case ID_SNDFILE:
+                    {
+                        if (st.SoundFile.Length > 0) { st.SoundFile = ""; st.Save(); Invalidate(); break; }
+                        using (OpenFileDialog ofd = new OpenFileDialog())
+                        {
+                            ofd.Filter = "Звук WAV (*.wav)|*.wav";
+                            ofd.Title = "Выберите свой звук (wav)";
+                            if (ofd.ShowDialog(this) == DialogResult.OK) { st.SoundFile = ofd.FileName; st.Save(); Signals.Play(st.Signal, st.SoundVolume, st.SoundFile); Invalidate(); }
+                        }
+                        break;
+                    }
                 case ID_CUSTOM:
                     {
                         int m = AskMinutes();
@@ -1847,9 +1904,9 @@ namespace RestTimer
                 case ID_MIN: st.MinimizeOthers = !st.MinimizeOthers; st.Save(); Invalidate(); break;
                 case ID_MONOFF: st.MonitorOff = !st.MonitorOff; st.Save(); Invalidate(); break;
                 case ID_AUTOSTART: st.AutoStart = !st.AutoStart; ApplyAutoStart(); st.Save(); Invalidate(); break;
-                case ID_SIG_PREV: st.Signal = (st.Signal + Signals.Names.Length - 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal); Invalidate(); break;
-                case ID_SIG_NEXT: st.Signal = (st.Signal + 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal); Invalidate(); break;
-                case ID_SIG_PLAY: Signals.Play(st.Signal); break;
+                case ID_SIG_PREV: st.Signal = (st.Signal + Signals.Names.Length - 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal, st.SoundVolume, st.SoundFile); Invalidate(); break;
+                case ID_SIG_NEXT: st.Signal = (st.Signal + 1) % Signals.Names.Length; st.Save(); Signals.Play(st.Signal, st.SoundVolume, st.SoundFile); Invalidate(); break;
+                case ID_SIG_PLAY: Signals.Play(st.Signal, st.SoundVolume, st.SoundFile); break;
                 case ID_WIDGET:
                     st.Widget = !st.Widget; st.Save(); Invalidate();
                     if (!st.Widget) HideWidget(); else ShowWidget();
@@ -2033,7 +2090,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + 16;
+            float h = 40 + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + 16;
             return (int)(h * s);
         }
 
@@ -2087,6 +2144,8 @@ namespace RestTimer
             // --- переключатели и выбор сигнала
             AddToggle(g, pad, ref y, rowH, s, "Звук уведомления", st.Sound, ID_SOUND);
             AddSignalRow(g, pad, ref y, rowH, s);
+            AddVolumeRow(g, pad, ref y, rowH, s);
+            AddSoundFileRow(g, pad, ref y, rowH, s);
             AddToggle(g, pad, ref y, rowH, s, "Часы на столе", st.Widget, ID_WIDGET);
 
             // режим часов: поверх всех окон или только на рабочем столе
@@ -2146,6 +2205,27 @@ namespace RestTimer
             hits.Add(new Hot { R = new Rectangle(right - arrowW, cy, arrowW, h), Id = ID_SIG_NEXT, Text = "›", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
             hits.Add(new Hot { R = new Rectangle(right - arrowW - nameW, cy, nameW, h), Id = ID_SIG_PLAY, Text = Signals.Names[st.Signal], FontPx = 13 * s, Bold = false, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
             hits.Add(new Hot { R = new Rectangle(right - arrowW * 2 - nameW, cy, arrowW, h), Id = ID_SIG_PREV, Text = "‹", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
+            y += rowH + (int)(4 * s);
+        }
+
+        void AddVolumeRow(Graphics g, int pad, ref int y, int rowH, float s)
+        {
+            int W = ClientSize.Width;
+            DrawStr(g, "Громкость", F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+            int bw = (int)(64 * s), bh = (int)(28 * s);
+            int cy = y + (rowH - bh) / 2;
+            hits.Add(new Hot { R = new Rectangle(W - pad - bw, cy, bw, bh), Id = ID_VOLUME, Text = st.SoundVolume + "%", FontPx = 13 * s, Bold = true, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
+            y += rowH + (int)(4 * s);
+        }
+
+        void AddSoundFileRow(Graphics g, int pad, ref int y, int rowH, float s)
+        {
+            int W = ClientSize.Width;
+            bool has = st.SoundFile.Length > 0;
+            string label = has ? ("Свой звук: " + Path.GetFileName(st.SoundFile) + "  (клик — сбросить)") : "Выбрать свой звук (wav)…";
+            int bh = (int)(28 * s);
+            int cy = y + (rowH - bh) / 2;
+            hits.Add(new Hot { R = new Rectangle(pad, cy, W - pad * 2, bh), Id = ID_SNDFILE, Text = label, FontPx = 12.5f * s, Bold = false, TextColor = has ? th.Accent : th.Muted, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
             y += rowH + (int)(4 * s);
         }
 
