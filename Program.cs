@@ -630,8 +630,11 @@ namespace RestTimer
         Point downScreen, downLoc;
         Point restPos;           // последняя «нормальная» позиция (куда вернуть после сворачивания)
         IntPtr desktopParent = IntPtr.Zero;
+        Rectangle pinR;          // кнопка-«булавка» в правом верхнем углу часов
+        bool pinDown;
 
         public event EventHandler OpenRequested;
+        public event EventHandler PinChanged;
 
         public CountdownForm(Settings s, Theme t)
         {
@@ -828,9 +831,13 @@ namespace RestTimer
                         sf.Alignment = StringAlignment.Center;
                         sf.LineAlignment = StringAlignment.Center;
                         sf.FormatFlags = StringFormatFlags.NoWrap;
-                        g.DrawString(minsLeft + " мин", fMain, bMain, new RectangleF(0, 2 * dpi, W, 28 * dpi), sf);
-                        g.DrawString("до " + until.ToString("HH:mm"), fSub, bSub, new RectangleF(0, 28 * dpi, W, 16 * dpi), sf);
+                        g.DrawString(minsLeft + " мин", fMain, bMain, new RectangleF(0, 2 * dpi, W - 12 * dpi, 28 * dpi), sf);
+                        g.DrawString("до " + until.ToString("HH:mm"), fSub, bSub, new RectangleF(0, 28 * dpi, W - 12 * dpi, 16 * dpi), sf);
                     }
+
+                    // булавка «закрепить / открепить» в правом верхнем углу часов
+                    pinR = new Rectangle(W - (int)(21 * dpi), (int)(3 * dpi), (int)(18 * dpi), (int)(18 * dpi));
+                    DrawPin(g, pinR);
                 }
 
                 IntPtr screenDc = Native.GetDC(IntPtr.Zero);
@@ -852,11 +859,46 @@ namespace RestTimer
             }
         }
 
-        // --- мышь: перетаскивание, клик — открыть окно таймера
+        // Булавка: залитая — часы закреплены на месте, контур — плавающее окно
+        void DrawPin(Graphics g, Rectangle r)
+        {
+            float s = r.Width;
+            float cx = r.X + s * 0.5f;
+            float top = r.Y;
+            bool on = st.WidgetPinned;
+            Color col = on ? th.Accent : th.Muted;
+            using (Pen pen = new Pen(col, Math.Max(1.2f, s * 0.085f)))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
+                // игла
+                g.DrawLine(pen, cx, top + s * 0.54f, cx, top + s * 0.98f);
+                // головка
+                RectangleF head = new RectangleF(cx - s * 0.30f, top + s * 0.05f, s * 0.60f, s * 0.46f);
+                using (GraphicsPath hp = BlackoutForm.Round(Rectangle.Round(head), s * 0.16f))
+                {
+                    if (on) { using (SolidBrush b = new SolidBrush(col)) g.FillPath(b, hp); }
+                    else g.DrawPath(pen, hp);
+                }
+                // поясок
+                g.DrawLine(pen, cx - s * 0.36f, top + s * 0.54f, cx + s * 0.36f, top + s * 0.54f);
+            }
+        }
+
+        void TogglePin()
+        {
+            st.WidgetPinned = !st.WidgetPinned;
+            st.Save();
+            ApplyInputMode();
+            Render();
+            if (PinChanged != null) PinChanged(this, EventArgs.Empty);
+        }
+
+        // --- мышь: перетаскивание, клик — открыть окно таймера, клик по булавке — закрепить/открепить
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
             {
+                if (pinR.Contains(e.Location)) { pinDown = true; return; }
                 dragging = true; moved = false;
                 downScreen = Cursor.Position; downLoc = Location;
                 Capture = true;
@@ -873,17 +915,28 @@ namespace RestTimer
                 if (!moved && (Math.Abs(dx) > 3 || Math.Abs(dy) > 3)) moved = true;
                 if (moved) Location = new Point(downLoc.X + dx, downLoc.Y + dy);
             }
+            Cursor c = (pinR.Contains(e.Location) || st.WidgetPinned) ? Cursors.Hand : Cursors.SizeAll;
+            if (Cursor != c) Cursor = c;
             base.OnMouseMove(e);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && dragging)
+            if (e.Button == MouseButtons.Left)
             {
-                dragging = false;
-                Capture = false;
-                if (moved) { restPos = Location; st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
-                else if (OpenRequested != null) OpenRequested(this, EventArgs.Empty);
+                if (pinDown)
+                {
+                    pinDown = false;
+                    if (pinR.Contains(e.Location)) TogglePin();
+                    return;
+                }
+                if (dragging)
+                {
+                    dragging = false;
+                    Capture = false;
+                    if (moved) { restPos = Location; st.WidgetX = Left; st.WidgetY = Top; st.Save(); }
+                    else if (OpenRequested != null) OpenRequested(this, EventArgs.Empty);
+                }
             }
             base.OnMouseUp(e);
         }
@@ -1122,6 +1175,7 @@ namespace RestTimer
             {
                 widget = new CountdownForm(st, Theme.Get(st.Light));
                 widget.OpenRequested += delegate { ShowFromTray(); };
+                widget.PinChanged += delegate { if (Visible) Invalidate(); };
             }
             widget.ShowTimer(runMinutes, deadline);
         }
@@ -1910,7 +1964,10 @@ namespace RestTimer
         static void Main(string[] args)
         {
             bool created;
-            mutex = new Mutex(true, "RestTimer_SingleInstance_v1", out created);
+            // отдельное имя мьютекса для тестовых запусков (RESTTIMER_TEST=1) — чтобы тест не конфликтовал с рабочим экземпляром
+            string mutexName = "RestTimer_SingleInstance_v1";
+            if (Environment.GetEnvironmentVariable("RESTTIMER_TEST") == "1") mutexName += "_test_" + System.Diagnostics.Process.GetCurrentProcess().Id;
+            mutex = new Mutex(true, mutexName, out created);
             if (!created) return;   // уже запущено
 
             Application.EnableVisualStyles();
