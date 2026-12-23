@@ -182,6 +182,8 @@ namespace RestTimer
             { "текст|ссылка", "text|link" },
             { "‹ Назад", "‹ Back" },
             { "Язык", "Language" },
+            { "Перерывы: сегодня ", "Breaks: today " },
+            { " · за 7 дней ", " · last 7 days " },
         };
         public static string T(string ru)
         {
@@ -1468,6 +1470,44 @@ namespace RestTimer
             tray.BalloonTipClicked += delegate { if (blackout == null && !running) ShowFromTray(); };
         }
 
+        // ---------------------------------------------------------------- статистика перерывов
+        // Файл %APPDATA%\RestTimer\stats.log: одна строка на завершённый перерыв «ГГГГ-ММ-ДД ЧЧ:ММ<таб>минут»
+        static string StatsFile()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"RestTimer\stats.log");
+        }
+
+        void StatsAdd(int minutes)
+        {
+            try
+            {
+                string f = StatsFile();
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "\t" + minutes + "\r\n", Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        void StatsCounts(out int today, out int week)
+        {
+            today = 0; week = 0;
+            try
+            {
+                string f = StatsFile();
+                if (!File.Exists(f)) return;
+                DateTime t0 = DateTime.Today, w0 = t0.AddDays(-6);
+                foreach (string ln in File.ReadAllLines(f, Encoding.UTF8))
+                {
+                    if (ln.Length < 10) continue;
+                    DateTime d;
+                    if (!DateTime.TryParseExact(ln.Substring(0, 10), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d)) continue;
+                    if (d == t0) today++;
+                    if (d >= w0 && d <= t0) week++;
+                }
+            }
+            catch { }
+        }
+
         // ---------------------------------------------------------------- реклама
         // Креативы: ad1=текст|ссылка, ad2=... (до 9). Показывается один в сутки, по кругу.
         bool adShownCounted;
@@ -1676,6 +1716,7 @@ namespace RestTimer
         void OnTimeUp()
         {
             running = false;
+            StatsAdd(runMinutes);
             lastMinute = -1;
             tick.Stop();
             UpdateTray();
@@ -2342,7 +2383,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + (24 + 4) + 16;
+            float h = 40 + (34 + 6) + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (24 + 6) + (54 + 8) + (24 + 4) + 16;
             return (int)(h * s);
         }
 
@@ -2429,6 +2470,15 @@ namespace RestTimer
             AddToggle(g, pad, ref y, rowH, s, Loc.T("Сворачивать окна"), st.MinimizeOthers, ID_MIN);
             AddToggle(g, pad, ref y, rowH, s, Loc.T("Гасить монитор"), st.MonitorOff, ID_MONOFF);
             AddToggle(g, pad, ref y, rowH, s, Loc.T("Автозапуск с Windows"), st.AutoStart, ID_AUTOSTART);
+
+            // --- статистика перерывов
+            {
+                int stToday, stWeek;
+                StatsCounts(out stToday, out stWeek);
+                int sth = (int)(24 * s);
+                DrawStr(g, Loc.T("Перерывы: сегодня ") + stToday + Loc.T(" · за 7 дней ") + stWeek, F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, sth), StringAlignment.Near, StringAlignment.Center, false);
+                y += sth + (int)(6 * s);
+            }
 
             // --- рекламный блок: креативы ad1..ad9 = текст|ссылка (adenable=0 — скрыть целиком)
             if (st.AdEnabled)
