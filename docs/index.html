@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Таймер отдыха — перерыв по расписанию для Windows</title>
+<meta name="description" content="Минималистичный таймер отдыха для Windows: 30/45/60 минут, чёрный экран, гашение монитора, тихо живёт в трее. Один exe, 70 КБ, без установки.">
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#262a33;--text:#e8eaed;--muted:#9aa0a6;--accent:#f97316}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  a{color:var(--accent)}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+  header{padding:44px 0 10px;text-align:center}
+  h1{margin:0 0 8px;font-size:40px;line-height:1.1}
+  .lead{color:var(--muted);font-size:19px;margin:0 auto;max-width:680px}
+  .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px 0 8px}
+  .btn{display:inline-block;padding:12px 22px;border-radius:12px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:26px 0}
+  .shots img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:18px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card h3{margin:0 0 6px;font-size:17px}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  h2{margin:34px 0 10px;font-size:26px}
+  footer{margin:44px 0 36px;color:var(--muted);font-size:14px;text-align:center}
+  code{background:#1d2129;border-radius:6px;padding:1px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Таймер отдыха</h1>
+  <p class="lead">Скажите ему «45 минут» — он уйдёт в трей, а когда время выйдет: свернёт окна, погасит экран и включит часы обратного отсчёта. Один exe. 70 КБ. Без установки, без зависимостей, без интернета.</p>
+  <div class="btns">
+    <!-- ЗАМЕНИТЕ OWNER на свой ник GitHub после создания репозитория -->
+    <a class="btn" href="https://github.com/OWNER/rest-timer/releases/latest">Скачать для Windows</a>
+    <a class="btn ghost" href="https://github.com/OWNER/rest-timer">Исходники на GitHub</a>
+  </div>
+  <p style="color:var(--muted);font-size:14px">Windows 10/11 · ~70 КБ · без установки · язык: русский</p>
+</header>
+
+<div class="shots">
+  <img src="main-dark.png" alt="Экран выбора минут">
+  <img src="blackout.png" alt="Чёрный экран с часами">
+  <img src="widget.png" alt="Часы обратного отсчёта на рабочем столе">
+  <img src="settings-dark.png" alt="Настройки">
+</div>
+
+<h2>Что умеет</h2>
+<div class="grid">
+  <div class="card"><h3>⏱ 30 / 45 / 60 минут</h3><p>Три большие кнопки, случайно не нажмёшь. Кнопка «Свернуть в трей» — если открыл и передумал.</p></div>
+  <div class="card"><h3>📥 Живёт в трее</h3><p>Автозапуск с Windows, старт скрытно, клик по значку — открыть, правый клик — меню. 0,1 % процессора.</p></div>
+  <div class="card"><h3>🌑 Чёрный экран с часами</h3><p>Время вышло — окна свернулись, экран стал чёрным с аналоговыми часами и кнопкой «Включить экран».</p></div>
+  <div class="card"><h3>🖥 Гашение монитора</h3><p>По желанию — сразу в ждущий режим дисплея. Компьютер не спит, ничего не теряется.</p></div>
+  <div class="card"><h3>🔔 Сигналы</h3><p>Пять встроенных сигналов (мягкий, будильник, колокол, гонг, пик-пик) или тишина.</p></div>
+  <div class="card"><h3>🕒 Часы на рабочем столе</h3><p>Маленькие часы обратного отсчёта: поверх окон или на слое рабочего стола. Перетаскиваются и закрепляются.</p></div>
+  <div class="card"><h3>🎨 Две темы</h3><p>Тёмная и светлая, свой фон, размеры под DPI.</p></div>
+  <div class="card"><h3>🔒 Ничего не отправляет</h3><p>Ноль сетевых запросов. Настройки — один <code>RestTimer.ini</code> рядом с профилем.</p></div>
+</div>
+
+<h2>Как это работает</h2>
+<div class="grid">
+  <div class="card"><h3>1</h3><p>Запустили (из трея он стартует сам при входе в Windows).</p></div>
+  <div class="card"><h3>2</h3><p>Нажали «45 минут» — окно ушло в трей, на столе появились часы обратного отсчёта.</p></div>
+  <div class="card"><h3>3</h3><p>Время вышло: окна свернулись, экран чёрный, звонит сигнал.</p></div>
+  <div class="card"><h3>4</h3><p>Нажали «Включить экран» — всё вернулось, готов к следующему перерыву.</p></div>
+</div>
+
+<h2>Скачать</h2>
+<p>Готовые сборки — на странице <a href="https://github.com/OWNER/rest-timer/releases">Releases</a>: <code>RestTimer.exe</code> (портативный) и <code>RestTimer.msix</code> (для Microsoft Store / установки пакетом).</p>
+<p>Или найдите «Таймер отдыха» в Microsoft Store.</p>
+
+<footer>
+  © RestTimer · <a href="privacy.html">Политика конфиденциальности</a> · <a href="https://github.com/OWNER/rest-timer">GitHub</a>
+</footer>
+
+</div>
+</body>
+</html>

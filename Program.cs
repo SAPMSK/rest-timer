@@ -1181,7 +1181,14 @@ namespace RestTimer
                     if (Visible) HideToTray(); else ShowFromTray();
                 }
             };
-            tray.BalloonTipClicked += delegate { if (blackout == null) ShowFromTray(); };
+            // клик по «облачку» открывает окно только когда таймер НЕ идёт (итоговое облачко),
+            // иначе после нажатия «30 минут» клик по подсказке снова вытаскивал окно из трея
+            tray.BalloonTipClicked += delegate { if (blackout == null && !running) ShowFromTray(); };
+        }
+
+        public void NotifyTrayTip()
+        {
+            try { tray.ShowBalloonTip(2500, "Таймер отдыха", "Я в трее. Клик по значку — открыть, правый клик — меню.", ToolTipIcon.Info); } catch { }
         }
 
         void UpdateTray()
@@ -1223,6 +1230,8 @@ namespace RestTimer
             catch { }
             Recalc();
             if (Visible) Invalidate();
+            // страховка: если окно почему-то осталось видимым после нажатия — прячем в трей
+            try { BeginInvoke((MethodInvoker)delegate { if (running && !settingsOpen && Visible) HideToTray(); }); } catch { }
         }
 
         void CancelTimer()
@@ -1760,6 +1769,18 @@ namespace RestTimer
             };
         }
 
+        // тонкая кнопка «Свернуть в трей» — тот же стиль, что и остальные, только ниже
+        Hot HideHot(Rectangle r, float s)
+        {
+            return new Hot
+            {
+                R = r, Id = ID_HIDE, Text = "Свернуть в трей",
+                FontPx = Math.Min(r.Height * 0.42f, 13 * s), Bold = true,
+                Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Text, Border = th.Border,
+                Radius = Math.Min(r.Height * 0.3f, 10 * s)
+            };
+        }
+
         void PaintTimer(Graphics g, float s, int pad)
         {
             int W = ClientSize.Width, H = ClientSize.Height;
@@ -1779,27 +1800,30 @@ namespace RestTimer
             if (!running)
             {
                 int[] mins = new int[] { 30, 45, 60 };
+                int gap = (int)(12 * s);                                // единый зазор между всеми кнопками
+                int smallH = Math.Max((int)(24 * s), (int)(30 * s));    // «Свернуть в трей» — пониже остальных
+                int bBottom = H - pad;                                  // низ доступной области
+                int avail = bBottom - top;
                 if (land)
                 {
-                    int gap = (int)(10 * s);
                     int bw = (W - pad * 2 - gap * 2) / 3;
-                    int bh = Math.Max((int)(50 * s), Math.Min((int)(100 * s), (int)((bottom - top) * 0.6f)));
-                    int y = top + (bottom - top - bh) / 2;
+                    int bh = Math.Min((int)(96 * s), Math.Max((int)(40 * s), (int)((avail - smallH - gap) * 0.72f)));
+                    if (bh + gap + smallH > avail) bh = Math.Max((int)(24 * s), avail - gap - smallH);
+                    int totalH = bh + gap + smallH;
+                    int y = top + Math.Max(0, (avail - totalH) / 2);
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad + i * (bw + gap), y, bw, bh), mins[i], s));
+                    hits.Add(HideHot(new Rectangle(pad, y + bh + gap, W - pad * 2, smallH), s));
                 }
                 else
                 {
-                    int gap = (int)(12 * s);
-                    int bh = Math.Min((bottom - top - gap * 2) / 3, (int)(96 * s));
-                    bh = Math.Max(bh, (int)(42 * s));
-                    int total = bh * 3 + gap * 2;
-                    int y = top + Math.Max(0, (bottom - top - total) / 2);
+                    int bh = Math.Min(Math.Max((avail - gap * 3 - smallH) / 3, (int)(40 * s)), (int)(96 * s));
+                    int total = bh * 3 + gap * 3 + smallH;
+                    int y = top + Math.Max(0, (avail - total) / 2);
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad, y + i * (bh + gap), W - pad * 2, bh), mins[i], s));
+                    hits.Add(HideHot(new Rectangle(pad, y + 3 * (bh + gap), W - pad * 2, smallH), s));
                 }
-                DrawStr(g, "Нажмите время — окно спрячется в трей", F(12 * s, false), th.Muted,
-                    new Rectangle(pad, H - pad - hintH + (int)(4 * s), W - pad * 2, hintH), StringAlignment.Center, StringAlignment.Near, true);
             }
             else
             {
@@ -2060,7 +2084,15 @@ namespace RestTimer
         class TrayContext : ApplicationContext
         {
             MainForm owner;
-            public TrayContext(MainForm f) { owner = f; }
+            public TrayContext(MainForm f)
+        {
+            owner = f;
+            // запуск скрыто (автозапуск): коротко сообщаем, что работаем в трее
+            System.Windows.Forms.Timer tip = new System.Windows.Forms.Timer();
+            tip.Interval = 900;
+            tip.Tick += delegate { tip.Stop(); tip.Dispose(); owner.NotifyTrayTip(); };
+            tip.Start();
+        }
         }
     }
 }

@@ -249,3 +249,14 @@ green button (or Enter/Space) does. Dark/light theme, normal/always-on-top/deskt
 modes, optional sound, optional real monitor power-off, autostart. Single C# file,
 built with the C# compiler that ships with Windows (`build.cmd`).
 Proprietary license (all rights reserved).
+
+## Публикация (GitHub + Microsoft Store)
+
+Готовые к публикации файлы:
+
+- `packaging/AppxManifest.xml` + `packaging/Assets/*.png` — манифест и плитки MSIX;
+- `packaging/build-msix.cmd` — сборка `RestTimer.msix` (нужен makeappx.exe из Windows SDK);
+- `.github/workflows/build.yml` — CI: сборка exe и msix, проверка запуска, Release по тегу `v*`;
+- `docs/index.html` — лендинг для GitHub Pages (папка `/docs`);
+- `docs/privacy.html` — политика конфиденциальности (нужна для Store);
+- `docs/ПУБЛИКАЦИЯ-В-МАГАЗИН.md` — пошаговая инструкция: от регистрации Partner Center до отправки на сертификацию.

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX-манифест «Таймера отдыха» (RestTimer) для Microsoft Store / сайдлоада.
+
+  ПЕРЕД ОТПРАВКОЙ В МАГАЗИН:
+    Partner Center → ваше приложение → Product management → Product identity
+    скопируйте оттуда "Package/Identity/Name" и "Package/Identity/Publisher"
+    и подставьте в тег <Identity> ниже (значения должны совпадать символ в символ).
+  Для локальной сборки / сайдлоада можно оставить как есть.
+-->
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap rescap">
+
+  <Identity Name="RestTimer" Publisher="CN=RestTimerPublisher" Version="1.0.0.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Таймер отдыха</DisplayName>
+    <PublisherDisplayName>RestTimer</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Минималистичный таймер отдыха для Windows: напоминает о перерыве, гасит экран и уходит в трей.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="ru-ru" />
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="RestTimer" Executable="RestTimer.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+          DisplayName="Таймер отдыха"
+          Description="Таймер отдыха: перерыв по расписанию, чёрный экран и тишина в трее"
+          BackgroundColor="#F97316"
+          Square150x150Logo="Assets\Square150x150Logo.png"
+          Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#F97316" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

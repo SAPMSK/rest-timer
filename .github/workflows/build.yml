@@ -1,0 +1,53 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборка RestTimer.exe (csc.exe из комплекта Windows)
+        shell: cmd
+        run: build.cmd
+
+      - name: Сборка MSIX для Microsoft Store
+        shell: cmd
+        run: packaging\build-msix.cmd
+
+      - name: Проверка, что exe запускается и живёт
+        shell: pwsh
+        run: |
+          $env:RESTTIMER_TEST = "1"
+          $p = Start-Process -FilePath ".\RestTimer.exe" -ArgumentList "/min" -PassThru
+          Start-Sleep -Seconds 4
+          if ($p.HasExited) { throw "RestTimer.exe завершился сразу после запуска (код $($p.ExitCode))" }
+          "PID=$($p.Id) работает"
+          Stop-Process -Id $p.Id -Force
+
+      - name: Артефакты
+        uses: actions/upload-artifact@v4
+        with:
+          name: RestTimer-windows
+          path: |
+            RestTimer.exe
+            packaging/RestTimer.msix
+            README.md
+
+      - name: Релиз по тегу v*
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            RestTimer.exe
+            packaging/RestTimer.msix
+          generate_release_notes: true
