@@ -91,6 +91,106 @@ namespace RestTimer
     }
 
     // --------------------------------------------------------------- настройки
+    // ------------------------------------------------------------------ локализация (русский / English)
+    static class Loc
+    {
+        public static bool En;
+        static readonly Dictionary<string, string> Map = new Dictionary<string, string>
+        {
+            { "  (клик — сбросить)", "  (click to reset)" },
+            { " мин", " min" },
+            { " мин)", " min)" },
+            { " минут", " minutes" },
+            { " минут, ваши файлы не затронуты, все работы сохранены.\nЯ спрячусь в трее", " minutes. Your files are untouched, work is saved.\nI will hide to tray" },
+            { "RestTimer — экран выключен", "RestTimer — screen off" },
+            { "Автозапуск с Windows", "Start with Windows" },
+            { "Будильник", "Alarm" },
+            { "В трей", "To tray" },
+            { "Включить экран", "Turn screen on" },
+            { "Выберите свой звук (wav)", "Choose your sound (wav)" },
+            { "Выбрать свой звук (wav)…", "Choose your sound (wav)…" },
+            { "Выход", "Exit" },
+            { "Гасить монитор", "Turn monitor off" },
+            { "Гонг", "Gong" },
+            { "Громкость", "Volume" },
+            { "Запустить", "Start" },
+            { "Зафиксировать", "Pin in place" },
+            { "Звук WAV (*.wav)|*.wav", "WAV sound (*.wav)|*.wav" },
+            { "Звук уведомления", "Sound notification" },
+            { "Здесь может быть ваша реклама", "Your ad could be here" },
+            { "Колокол", "Bell" },
+            { "Мягкий", "Soft" },
+            { "На столе", "On desktop" },
+            { "Настройки сохраняются автоматически", "Settings are saved automatically" },
+            { "Настройки", "Settings" },
+            { "Обычное", "Normal" },
+            { "Окна восстановлены. Таймер готов к следующему запуску.", "Windows restored. The timer is ready for the next break." },
+            { "Остановить таймер (", "Stop timer (" },
+            { "Остановить таймер", "Stop timer" },
+            { "Отдых через ", "Break in " },
+            { "Открыть рекламу", "Open ad" },
+            { "Открыть", "Open" },
+            { "Отмена", "Cancel" },
+            { "Отменить", "Cancel timer" },
+            { "Пауза · осталось ", "Paused · " },
+            { "Пауза", "Paused" },
+            { "Пик-пик", "Beep-beep" },
+            { "Плавающее", "Floating" },
+            { "Поверх окон", "On top" },
+            { "Положение окна", "Window mode" },
+            { "Продолжить", "Resume" },
+            { "РЕКЛАМА · клик — открыть", "AD · click to open" },
+            { "РЕКЛАМА", "AD" },
+            { "Реклама", "Ad" },
+            { "Свернуть в трей", "Minimize to tray" },
+            { "Светлая", "Light" },
+            { "Свой звук: ", "Custom sound: " },
+            { "Сворачивать окна", "Minimize other windows" },
+            { "Своё время", "Custom time" },
+            { "Своё…", "Custom…" },
+            { "Связь: 963.sap@gmail.com", "Contact: 963.sap@gmail.com" },
+            { "Сигнал", "Signal" },
+            { "Скрыть окно", "Hide window" },
+            { "Таймер на ", "Timer for " },
+            { "Таймер отдыха", "Rest Timer" },
+            { "Таймер: отсчёт", "Timer: countdown" },
+            { "Тема", "Theme" },
+            { "Только на столе", "Desktop only" },
+            { "Тёмная", "Dark" },
+            { "Часы на столе", "Desktop clock" },
+            { "Часы: перемещение", "Clock: drag mode" },
+            { "Через сколько напомнить, минут:", "Remind me in how many minutes:" },
+            { "Экран включён", "Screen is on" },
+            { "Экран выключен. Мышь его не разбудит — нажмите зелёную кнопку.", "Screen is off. The mouse will not wake it — press the green button." },
+            { "Экран погаснет через ", "The screen will turn off in " },
+            { "Я в трее. Клик по значку — открыть, правый клик — меню.", "I am in the tray. Click the icon to open, right-click for the menu." },
+            { "января", "January" },
+            { "февраля", "February" },
+            { "марта", "March" },
+            { "апреля", "April" },
+            { "мая", "May" },
+            { "июня", "June" },
+            { "июля", "July" },
+            { "августа", "August" },
+            { "сентября", "September" },
+            { "октября", "October" },
+            { "ноября", "November" },
+            { "декабря", "December" },
+            { "до ", "until " },
+            { "осталось ", "left " },
+            { "реклама · ", "ad · " },
+            { "текст|ссылка", "text|link" },
+            { "‹ Назад", "‹ Back" },
+            { "Язык", "Language" },
+        };
+        public static string T(string ru)
+        {
+            if (!En || ru == null) return ru;
+            string en;
+            return Map.TryGetValue(ru, out en) ? en : ru;
+        }
+    }
+
     class Settings
     {
         public bool Light;              // тема: false — тёмная, true — светлая
@@ -110,7 +210,8 @@ namespace RestTimer
         public bool AdOnMain;            // показывать строку рекламы на главном экране (admain=1)
         public bool AdWin = true;        // маленькое рекламное окно на рабочем столе (adwin=0 — выключить)
         public int AdWinX = -1, AdWinY = -1;   // позиция рекламного окна
-        public List<string> Ads = new List<string>();   // креативы "текст|ссылка" (ad1=..., ad2=...)
+        public string Lang = "";         // язык интерфейса: "ru" / "en" (пусто — по языку Windows)
+        public List<string> Ads = new List<string>();   // креативы Loc.T("текст|ссылка") (ad1=..., ad2=...)
         public string AdKey = "";        // метка партнёра: уходит в ссылку как utm_content
         public int CustomMinutes = 45;   // «Своё…» — последнее своё значение, минут
         public bool Hotkey = true;       // глобальный хоткей Ctrl+Alt+R — быстрый запуск таймера
@@ -176,6 +277,7 @@ namespace RestTimer
                             case "hotkeymin": int hm; if (int.TryParse(v, out hm) && hm >= 1 && hm <= 600) s.HotkeyMinutes = hm; break;
                             case "volume": int vol; if (int.TryParse(v, out vol) && vol >= 0 && vol <= 100) s.SoundVolume = vol; break;
                             case "soundfile": s.SoundFile = val; break;
+                            case "lang": if (v == "en" || v == "ru") s.Lang = v; break;
                             default:
                                 // креативы: ad1=текст|ссылка ... ad9=...
                                 if (k.Length == 3 && k.StartsWith("ad") && k[2] >= '1' && k[2] <= '9') s.Ads.Add(val);
@@ -186,6 +288,8 @@ namespace RestTimer
             }
             catch { }
             if (s.Ads.Count == 0 && s.AdText.Length > 0 && !s.AdText.StartsWith("#")) s.Ads.Add(s.AdText + "|" + s.AdLink);
+            if (s.Lang != "ru" && s.Lang != "en") s.Lang = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "ru" : "en";
+            Loc.En = s.Lang == "en";
             return s;
         }
 
@@ -201,32 +305,33 @@ namespace RestTimer
             try
             {
                 StringBuilder sb = new StringBuilder();
-                sb.AppendLine("# RestTimer — настройки, можно править вручную");
+                sb.AppendLine(Loc.T("# RestTimer — настройки, можно править вручную"));
                 sb.AppendLine("theme=" + (Light ? "light" : "dark"));
                 sb.AppendLine("mode=" + (Mode == 1 ? "topmost" : (Mode == 2 ? "desktop" : "normal")));
                 sb.AppendLine("sound=" + (Sound ? "1" : "0"));
                 sb.AppendLine("minimize=" + (MinimizeOthers ? "1" : "0"));
                 sb.AppendLine("monitoroff=" + (MonitorOff ? "1" : "0"));
                 sb.AppendLine("autostart=" + (AutoStart ? "1" : "0"));
-                sb.AppendLine("signal=" + Signal + "   # 0 Мягкий, 1 Будильник, 2 Колокол, 3 Гонг, 4 Пик-пик");
+                sb.AppendLine("signal=" + Signal + Loc.T("   # 0 Мягкий, 1 Будильник, 2 Колокол, 3 Гонг, 4 Пик-пик"));
                 sb.AppendLine("widget=" + (Widget ? "1" : "0"));
                 sb.AppendLine("widgetmode=" + (WidgetTop ? "topmost" : "desktop"));
-                sb.AppendLine("widgetpinned=" + (WidgetPinned ? "1" : "0") + "   # 1 — часы закреплены на месте, 0 — плавающее окно");
+                sb.AppendLine("widgetpinned=" + (WidgetPinned ? "1" : "0") + Loc.T("   # 1 — часы закреплены на месте, 0 — плавающее окно"));
                 sb.AppendLine("widgetx=" + WidgetX);
                 sb.AppendLine("widgety=" + WidgetY);
-                sb.AppendLine("adenable=" + (AdEnabled ? "1" : "0") + "   # блок рекламы в настройках (0 — скрыть)");
-                sb.AppendLine("admain=" + (AdOnMain ? "1" : "0") + "   # строка рекламы на главном экране");
-                sb.AppendLine("adwin=" + (AdWin ? "1" : "0") + "   # маленькое рекламное окно на рабочем столе");
+                sb.AppendLine("adenable=" + (AdEnabled ? "1" : "0") + Loc.T("   # блок рекламы в настройках (0 — скрыть)"));
+                sb.AppendLine("admain=" + (AdOnMain ? "1" : "0") + Loc.T("   # строка рекламы на главном экране"));
+                sb.AppendLine("adwin=" + (AdWin ? "1" : "0") + Loc.T("   # маленькое рекламное окно на рабочем столе"));
                 sb.AppendLine("adwinx=" + AdWinX);
                 sb.AppendLine("adwiny=" + AdWinY);
-                sb.AppendLine("adkey=" + AdKey + "   # метка партнёра (utm_content в ссылке)");
-                if (Ads.Count == 0) sb.AppendLine("ad1=Здесь может быть ваша реклама|https://github.com/sapmsk/rest-timer");
+                sb.AppendLine("adkey=" + AdKey + Loc.T("   # метка партнёра (utm_content в ссылке)"));
+                if (Ads.Count == 0) sb.AppendLine(Loc.T("ad1=Здесь может быть ваша реклама|https://github.com/sapmsk/rest-timer"));
                 for (int i = 0; i < Ads.Count && i < 9; i++) sb.AppendLine("ad" + (i + 1) + "=" + Ads[i]);
-                sb.AppendLine("customminutes=" + CustomMinutes + "   # последнее значение кнопки «Своё…»");
-                sb.AppendLine("hotkey=" + (Hotkey ? "1" : "0") + "   # Ctrl+Alt+R — быстрый запуск таймера");
-                sb.AppendLine("hotkeymin=" + HotkeyMinutes + "   # на сколько минут запускает хоткей");
-                sb.AppendLine("volume=" + SoundVolume + "   # громкость сигнала, %");
-                sb.AppendLine("soundfile=" + SoundFile + "   # свой wav (пусто — встроенный сигнал)");
+                sb.AppendLine("customminutes=" + CustomMinutes + Loc.T("   # последнее значение кнопки «Своё…»"));
+                sb.AppendLine("hotkey=" + (Hotkey ? "1" : "0") + Loc.T("   # Ctrl+Alt+R — быстрый запуск таймера"));
+                sb.AppendLine("hotkeymin=" + HotkeyMinutes + Loc.T("   # на сколько минут запускает хоткей"));
+                sb.AppendLine("volume=" + SoundVolume + Loc.T("   # громкость сигнала, %"));
+                sb.AppendLine("lang=" + Lang + "   # язык интерфейса: ru / en");
+                sb.AppendLine("soundfile=" + SoundFile + Loc.T("   # свой wav (пусто — встроенный сигнал)"));
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -280,7 +385,7 @@ namespace RestTimer
     // приложенных mp3/wav, exe остаётся крошечным. Выбор — в настройках.
     static class Signals
     {
-        public static readonly string[] Names = new string[] { "Мягкий", "Будильник", "Колокол", "Гонг", "Пик-пик" };
+        public static readonly string[] Names = new string[] { "Мягкий", "Будильник", "Колокол", "Гонг", "Пик-пик" };   // не переводим здесь: массив инициализируется до выбора языка
         const int Rate = 22050;
 
         static System.Media.SoundPlayer player;
@@ -459,7 +564,7 @@ namespace RestTimer
             BackColor = Color.Black;
             KeyPreview = true;
             Cursor = Cursors.Default;
-            Text = "RestTimer — экран выключен";
+            Text = Loc.T("RestTimer — экран выключен");
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.Opaque, true);
             t.Interval = 1000 - DateTime.Now.Millisecond;
             t.Tick += delegate
@@ -597,7 +702,7 @@ namespace RestTimer
             using (SolidBrush b = new SolidBrush(Color.White))
             {
                 sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center;
-                g.DrawString("Включить экран", f, b, btnR, sf);
+                g.DrawString(Loc.T("Включить экран"), f, b, btnR, sf);
             }
 
             // подсказка
@@ -606,7 +711,7 @@ namespace RestTimer
             using (SolidBrush b = new SolidBrush(Color.FromArgb(80, 88, 104)))
             {
                 sf.Alignment = StringAlignment.Center; sf.LineAlignment = StringAlignment.Center;
-                g.DrawString("Экран выключен. Мышь его не разбудит — нажмите зелёную кнопку.", f, b, hintR, sf);
+                g.DrawString(Loc.T("Экран выключен. Мышь его не разбудит — нажмите зелёную кнопку."), f, b, hintR, sf);
             }
         }
 
@@ -631,7 +736,7 @@ namespace RestTimer
         static readonly Color ClkTick = Color.FromArgb(0x5A, 0x64, 0x7A);
         static readonly Color ClkSec = Color.FromArgb(0xE2, 0x57, 0x4C);
 
-        static readonly string[] Months = new string[] { "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря" };
+        static readonly string[] Months = new string[] { Loc.T("января"), Loc.T("февраля"), Loc.T("марта"), Loc.T("апреля"), Loc.T("мая"), Loc.T("июня"), Loc.T("июля"), Loc.T("августа"), Loc.T("сентября"), Loc.T("октября"), Loc.T("ноября"), Loc.T("декабря") };
 
         static FontFamily thinFamily;
         static FontFamily ThinFamily()
@@ -772,7 +877,7 @@ namespace RestTimer
         public CountdownForm(Settings s, Theme t)
         {
             st = s; th = t;
-            Text = "Таймер: отсчёт";
+            Text = Loc.T("Таймер: отсчёт");
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -964,8 +1069,8 @@ namespace RestTimer
                         sf.Alignment = StringAlignment.Center;
                         sf.LineAlignment = StringAlignment.Center;
                         sf.FormatFlags = StringFormatFlags.NoWrap;
-                        g.DrawString(minsLeft + " мин", fMain, bMain, new RectangleF(0, 2 * dpi, W - 12 * dpi, 28 * dpi), sf);
-                        g.DrawString("до " + until.ToString("HH:mm"), fSub, bSub, new RectangleF(0, 28 * dpi, W - 12 * dpi, 16 * dpi), sf);
+                        g.DrawString(minsLeft + Loc.T(" мин"), fMain, bMain, new RectangleF(0, 2 * dpi, W - 12 * dpi, 28 * dpi), sf);
+                        g.DrawString(Loc.T("до ") + until.ToString("HH:mm"), fSub, bSub, new RectangleF(0, 28 * dpi, W - 12 * dpi, 16 * dpi), sf);
                     }
 
                     // булавка «закрепить / открепить» в правом верхнем углу часов
@@ -1103,7 +1208,7 @@ namespace RestTimer
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Text = "Реклама";
+            Text = Loc.T("Реклама");
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             try { float d = DeviceDpi / 96f; if (d >= 1f) k = d; } catch { }
             Size = new Size((int)(250 * k), (int)(58 * k));
@@ -1117,8 +1222,8 @@ namespace RestTimer
             Location = new Point(x, y);
             Cursor = Cursors.Hand;
             ContextMenuStrip cm = new ContextMenuStrip();
-            cm.Items.Add("Открыть рекламу").Click += delegate { owner.AdClickPublic(); };
-            cm.Items.Add("Скрыть окно").Click += delegate { owner.AdWinClose(); };
+            cm.Items.Add(Loc.T("Открыть рекламу")).Click += delegate { owner.AdClickPublic(); };
+            cm.Items.Add(Loc.T("Скрыть окно")).Click += delegate { owner.AdWinClose(); };
             ContextMenuStrip = cm;
         }
 
@@ -1139,9 +1244,9 @@ namespace RestTimer
             using (SolidBrush mb = new SolidBrush(t.Muted))
             using (SolidBrush tb = new SolidBrush(t.Text))
             {
-                g.DrawString("РЕКЛАМА · клик — открыть", f1, mb, (float)(12 * k), (float)(6 * k));
+                g.DrawString(Loc.T("РЕКЛАМА · клик — открыть"), f1, mb, (float)(12 * k), (float)(6 * k));
                 string txt = owner.AdTextPublic();
-                if (txt.Length == 0) txt = "Здесь может быть ваша реклама";
+                if (txt.Length == 0) txt = Loc.T("Здесь может быть ваша реклама");
                 RectangleF tr = new RectangleF((float)(12 * k), (float)(20 * k), Width - (float)(24 * k), Height - (float)(26 * k));
                 StringFormat sf = new StringFormat();
                 sf.Trimming = StringTrimming.EllipsisCharacter;
@@ -1186,6 +1291,7 @@ namespace RestTimer
     class MainForm : Form
     {
         Settings st = Settings.Load();
+        static string AutoLang() { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? "ru" : "en"; }
         Theme th;
 
         NotifyIcon tray;
@@ -1223,14 +1329,14 @@ namespace RestTimer
         const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
         const int ID_WMOVE_FLOAT = 947, ID_WMOVE_PIN = 948;
         const int ID_AD = 946;
-        const int ID_CUSTOM = 950, ID_PAUSE = 951, ID_VOLUME = 952, ID_SNDFILE = 953, ID_MAIL = 954;
+        const int ID_CUSTOM = 950, ID_PAUSE = 951, ID_VOLUME = 952, ID_SNDFILE = 953, ID_MAIL = 954, ID_LANG0 = 955, ID_LANG1 = 956;
         const int HOTKEY_ID = 0x5254, WM_HOTKEY = 0x0312;
 
         public MainForm()
         {
             th = Theme.Get(st.Light);
 
-            Text = "Таймер отдыха";
+            Text = Loc.T("Таймер отдыха");
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
@@ -1334,20 +1440,20 @@ namespace RestTimer
         void InitTray()
         {
             trayMenu = new ContextMenuStrip();
-            ToolStripMenuItem miOpen = new ToolStripMenuItem("Открыть");
+            ToolStripMenuItem miOpen = new ToolStripMenuItem(Loc.T("Открыть"));
             miOpen.Click += delegate { ShowFromTray(); };
-            miStop = new ToolStripMenuItem("Остановить таймер");
+            miStop = new ToolStripMenuItem(Loc.T("Остановить таймер"));
             miStop.Enabled = false;
             miStop.Click += delegate { CancelTimer(); };
-            ToolStripMenuItem miSet = new ToolStripMenuItem("Настройки");
+            ToolStripMenuItem miSet = new ToolStripMenuItem(Loc.T("Настройки"));
             miSet.Click += delegate { ShowFromTray(); settingsOpen = true; EnsureSettingsHeight(); Invalidate(); };
-            ToolStripMenuItem miExit = new ToolStripMenuItem("Выход");
+            ToolStripMenuItem miExit = new ToolStripMenuItem(Loc.T("Выход"));
             miExit.Click += delegate { ExitApp(); };
             trayMenu.Items.AddRange(new ToolStripItem[] { miOpen, miStop, new ToolStripSeparator(), miSet, new ToolStripSeparator(), miExit });
 
             tray = new NotifyIcon();
             tray.Icon = Icon;
-            tray.Text = "Таймер отдыха";
+            tray.Text = Loc.T("Таймер отдыха");
             tray.ContextMenuStrip = trayMenu;
             tray.Visible = true;
             tray.MouseClick += delegate(object o, MouseEventArgs me)
@@ -1415,7 +1521,7 @@ namespace RestTimer
             return line.Substring(0, bar).Trim();
         }
 
-        string AdTextNow() { string u; return AdParts(AdIndex(), out u); }
+        string AdTextNow() { string u; string tx = AdParts(AdIndex(), out u); return Loc.T(tx); }
         string AdUrlNow() { string u; AdParts(AdIndex(), out u); return u; }
 
         string AdUrlWithUtm(string url)
@@ -1440,7 +1546,7 @@ namespace RestTimer
 
         public void NotifyTrayTip()
         {
-            try { tray.ShowBalloonTip(2500, "Таймер отдыха", "Я в трее. Клик по значку — открыть, правый клик — меню.", ToolTipIcon.Info); } catch { }
+            try { tray.ShowBalloonTip(2500, Loc.T("Таймер отдыха"), Loc.T("Я в трее. Клик по значку — открыть, правый клик — меню."), ToolTipIcon.Info); } catch { }
         }
 
         void UpdateTray()
@@ -1449,16 +1555,16 @@ namespace RestTimer
             {
                 TimeSpan left = paused ? pausedLeft : (deadline - DateTime.Now);
                 int m = (int)Math.Ceiling(Math.Max(0, left.TotalSeconds) / 60.0);
-                string s = paused ? ("Пауза · осталось " + m + " мин") : ("Отдых через " + m + " мин");
+                string s = paused ? (Loc.T("Пауза · осталось ") + m + Loc.T(" мин")) : (Loc.T("Отдых через ") + m + Loc.T(" мин"));
                 tray.Text = s.Length > 62 ? s.Substring(0, 62) : s;
                 miStop.Enabled = true;
-                miStop.Text = "Остановить таймер (" + m + " мин)";
+                miStop.Text = Loc.T("Остановить таймер (") + m + Loc.T(" мин)");
             }
             else
             {
-                tray.Text = "Таймер отдыха";
+                tray.Text = Loc.T("Таймер отдыха");
                 miStop.Enabled = false;
-                miStop.Text = "Остановить таймер";
+                miStop.Text = Loc.T("Остановить таймер");
             }
         }
 
@@ -1478,8 +1584,8 @@ namespace RestTimer
             ShowWidget();     // маленькие цифровые часы обратного отсчёта на рабочем столе
             try
             {
-                tray.ShowBalloonTip(3000, "Таймер на " + minutes + " минут",
-                    "Экран погаснет через " + minutes + " минут, ваши файлы не затронуты, все работы сохранены.\nЯ спрячусь в трее", ToolTipIcon.Info);
+                tray.ShowBalloonTip(3000, Loc.T("Таймер на ") + minutes + Loc.T(" минут"),
+                    Loc.T("Экран погаснет через ") + minutes + Loc.T(" минут, ваши файлы не затронуты, все работы сохранены.\nЯ спрячусь в трее"), ToolTipIcon.Info);
             }
             catch { }
             Recalc();
@@ -1606,7 +1712,7 @@ namespace RestTimer
             UpdateTray();
             Recalc();
             if (Visible) Invalidate();
-            try { tray.ShowBalloonTip(3000, "Экран включён", "Окна восстановлены. Таймер готов к следующему запуску.", ToolTipIcon.Info); } catch { }
+            try { tray.ShowBalloonTip(3000, Loc.T("Экран включён"), Loc.T("Окна восстановлены. Таймер готов к следующему запуску."), ToolTipIcon.Info); } catch { }
 
             // закрываем затемнение асинхронно: событие пришло изнутри его же обработчика мыши
             MethodInvoker closeIt = delegate
@@ -1825,7 +1931,7 @@ namespace RestTimer
                 if (!balloonShown)
                 {
                     balloonShown = true;
-                    try { tray.ShowBalloonTip(2500, "Таймер отдыха", "Я в трее. Клик по значку — открыть, правый клик — меню.", ToolTipIcon.Info); } catch { }
+                    try { tray.ShowBalloonTip(2500, Loc.T("Таймер отдыха"), Loc.T("Я в трее. Клик по значку — открыть, правый клик — меню."), ToolTipIcon.Info); } catch { }
                 }
                 return;
             }
@@ -1975,7 +2081,7 @@ namespace RestTimer
         {
             using (Form dlg = new Form())
             {
-                dlg.Text = "Своё время";
+                dlg.Text = Loc.T("Своё время");
                 dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dlg.StartPosition = FormStartPosition.CenterScreen;
                 dlg.MinimizeBox = false; dlg.MaximizeBox = false; dlg.ShowInTaskbar = false;
@@ -1983,14 +2089,14 @@ namespace RestTimer
                 dlg.BackColor = th.Bg; dlg.ForeColor = th.Text;
                 dlg.TopMost = true;
                 Label lb = new Label();
-                lb.Text = "Через сколько напомнить, минут:"; lb.ForeColor = th.Text; lb.BackColor = Color.Transparent;
+                lb.Text = Loc.T("Через сколько напомнить, минут:"); lb.ForeColor = th.Text; lb.BackColor = Color.Transparent;
                 lb.Bounds = new Rectangle(14, 12, 244, 20);
                 NumericUpDown num = new NumericUpDown();
                 num.Minimum = 1; num.Maximum = 600; num.Value = Math.Max(1, Math.Min(600, st.CustomMinutes));
                 num.Bounds = new Rectangle(14, 42, 96, 26);
-                Button ok = new Button(); ok.Text = "Запустить"; ok.DialogResult = DialogResult.OK;
+                Button ok = new Button(); ok.Text = Loc.T("Запустить"); ok.DialogResult = DialogResult.OK;
                 ok.Bounds = new Rectangle(14, 82, 118, 28);
-                Button cancel = new Button(); cancel.Text = "Отмена"; cancel.DialogResult = DialogResult.Cancel;
+                Button cancel = new Button(); cancel.Text = Loc.T("Отмена"); cancel.DialogResult = DialogResult.Cancel;
                 cancel.Bounds = new Rectangle(138, 82, 118, 28);
                 dlg.AcceptButton = ok; dlg.CancelButton = cancel;
                 dlg.Controls.AddRange(new Control[] { lb, num, ok, cancel });
@@ -2009,7 +2115,7 @@ namespace RestTimer
                 case ID_CANCEL: CancelTimer(); break;
                 case ID_HIDE: HideToTray(); break;
                 case ID_MAIL:
-                    try { Process.Start("mailto:963.sap@gmail.com?subject=" + Uri.EscapeDataString("Таймер отдыха")); } catch { }
+                    try { Process.Start("mailto:963.sap@gmail.com?subject=" + Uri.EscapeDataString(Loc.T("Таймер отдыха"))); } catch { }
                     break;
                 case ID_PAUSE: TogglePause(); break;
                 case ID_VOLUME:
@@ -2027,8 +2133,8 @@ namespace RestTimer
                         if (st.SoundFile.Length > 0) { st.SoundFile = ""; st.Save(); Invalidate(); break; }
                         using (OpenFileDialog ofd = new OpenFileDialog())
                         {
-                            ofd.Filter = "Звук WAV (*.wav)|*.wav";
-                            ofd.Title = "Выберите свой звук (wav)";
+                            ofd.Filter = Loc.T("Звук WAV (*.wav)|*.wav");
+                            ofd.Title = Loc.T("Выберите свой звук (wav)");
                             if (ofd.ShowDialog(this) == DialogResult.OK) { st.SoundFile = ofd.FileName; st.Save(); Signals.Play(st.Signal, st.SoundVolume, st.SoundFile); Invalidate(); }
                         }
                         break;
@@ -2039,6 +2145,8 @@ namespace RestTimer
                         if (m > 0) { st.CustomMinutes = m; st.Save(); StartTimer(m); }
                         break;
                     }
+                case ID_LANG0: st.Lang = "ru"; Loc.En = false; st.Save(); UpdateTray(); Invalidate(); break;
+                case ID_LANG1: st.Lang = "en"; Loc.En = true; st.Save(); UpdateTray(); Invalidate(); break;
                 case ID_THEME0: st.Light = false; ApplyTheme(); break;
                 case ID_THEME1: st.Light = true; ApplyTheme(); break;
                 case ID_MODE0: st.Mode = 0; ApplyMode(); break;
@@ -2112,7 +2220,7 @@ namespace RestTimer
         {
             return new Hot
             {
-                R = r, Id = mins, Text = mins + " минут",
+                R = r, Id = mins, Text = mins + Loc.T(" минут"),
                 FontPx = Math.Min(r.Height * 0.34f, 26 * s),
                 Fill = th.Accent, Hover = th.AccentHover, TextColor = Color.White,
                 Radius = Math.Min(r.Height * 0.3f, 16 * s), Bold = true
@@ -2137,7 +2245,7 @@ namespace RestTimer
             bool land = W > H * 1.45f;
             int headH = (int)(26 * s);
 
-            DrawStr(g, "Таймер отдыха", F(16 * s, true), th.Text, new Rectangle(pad, pad - (int)(2 * s), W - pad * 2 - (int)(40 * s), headH), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Таймер отдыха"), F(16 * s, true), th.Text, new Rectangle(pad, pad - (int)(2 * s), W - pad * 2 - (int)(40 * s), headH), StringAlignment.Near, StringAlignment.Center, false);
 
             int gs = (int)(30 * s);
             hits.Add(new Hot { R = new Rectangle(W - pad - gs, pad - (int)(2 * s), gs, gs), Id = ID_GEAR, Gear = true });
@@ -2168,8 +2276,8 @@ namespace RestTimer
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad + i * (bw + gap), y, bw, bh), mins[i], s));
                     int twL = (W - pad * 2 - gap) / 2;
-                    hits.Add(ThinHot(new Rectangle(pad, y + bh + gap, twL, smallH), s, "Своё…", ID_CUSTOM));
-                    hits.Add(ThinHot(new Rectangle(pad + twL + gap, y + bh + gap, W - pad * 2 - twL - gap, smallH), s, "Свернуть в трей", ID_HIDE));
+                    hits.Add(ThinHot(new Rectangle(pad, y + bh + gap, twL, smallH), s, Loc.T("Своё…"), ID_CUSTOM));
+                    hits.Add(ThinHot(new Rectangle(pad + twL + gap, y + bh + gap, W - pad * 2 - twL - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
                 }
                 else
                 {
@@ -2179,13 +2287,13 @@ namespace RestTimer
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad, y + i * (bh + gap), W - pad * 2, bh), mins[i], s));
                     int twP = (W - pad * 2 - gap) / 2;
-                    hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap), twP, smallH), s, "Своё…", ID_CUSTOM));
-                    hits.Add(ThinHot(new Rectangle(pad + twP + gap, y + 3 * (bh + gap), W - pad * 2 - twP - gap, smallH), s, "Свернуть в трей", ID_HIDE));
+                    hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap), twP, smallH), s, Loc.T("Своё…"), ID_CUSTOM));
+                    hits.Add(ThinHot(new Rectangle(pad + twP + gap, y + 3 * (bh + gap), W - pad * 2 - twP - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
                 }
                 if (adLine.Length > 0)
                 {
                     Rectangle alR = new Rectangle(pad, H - pad - adLineH + (int)(2 * s), W - pad * 2, adLineH - (int)(2 * s));
-                    DrawStr(g, "реклама · " + adLine, F(11.5f * s, false), hoverId == ID_AD ? th.Text : th.Muted, alR, StringAlignment.Center, StringAlignment.Center, true);
+                    DrawStr(g, Loc.T("реклама · ") + adLine, F(11.5f * s, false), hoverId == ID_AD ? th.Text : th.Muted, alR, StringAlignment.Center, StringAlignment.Center, true);
                     hits.Add(new Hot { R = alR, Id = ID_AD });
                 }
             }
@@ -2194,19 +2302,19 @@ namespace RestTimer
                 int bh = (int)(44 * s);
                 int gap = (int)(10 * s);
                 int by = bottom - bh;
-                string pauseText = paused ? "Продолжить" : "Пауза";
+                string pauseText = paused ? Loc.T("Продолжить") : Loc.T("Пауза");
                 if (land)
                 {
                     int bw = (W - pad * 2 - gap * 2) / 3;
-                    hits.Add(new Hot { R = new Rectangle(pad, by, bw, bh), Id = ID_CANCEL, Text = "Отменить", FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Danger, Border = th.Danger, Radius = Math.Min(bh * 0.3f, 14 * s) });
+                    hits.Add(new Hot { R = new Rectangle(pad, by, bw, bh), Id = ID_CANCEL, Text = Loc.T("Отменить"), FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Danger, Border = th.Danger, Radius = Math.Min(bh * 0.3f, 14 * s) });
                     hits.Add(new Hot { R = new Rectangle(pad + bw + gap, by, bw, bh), Id = ID_PAUSE, Text = pauseText, FontPx = 14 * s, Bold = true, Fill = th.Accent, Hover = th.AccentHover, TextColor = Color.White, Border = th.Accent, Radius = Math.Min(bh * 0.3f, 14 * s) });
-                    hits.Add(new Hot { R = new Rectangle(pad + 2 * (bw + gap), by, bw, bh), Id = ID_HIDE, Text = "В трей", FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Text, Border = th.Border, Radius = Math.Min(bh * 0.3f, 14 * s) });
+                    hits.Add(new Hot { R = new Rectangle(pad + 2 * (bw + gap), by, bw, bh), Id = ID_HIDE, Text = Loc.T("В трей"), FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Text, Border = th.Border, Radius = Math.Min(bh * 0.3f, 14 * s) });
                 }
                 else
                 {
-                    hits.Add(new Hot { R = new Rectangle(pad, by, W - pad * 2, bh), Id = ID_CANCEL, Text = "Отменить", FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Danger, Border = th.Danger, Radius = Math.Min(bh * 0.3f, 14 * s) });
+                    hits.Add(new Hot { R = new Rectangle(pad, by, W - pad * 2, bh), Id = ID_CANCEL, Text = Loc.T("Отменить"), FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Danger, Border = th.Danger, Radius = Math.Min(bh * 0.3f, 14 * s) });
                     hits.Add(new Hot { R = new Rectangle(pad, by - gap - bh, W - pad * 2, bh), Id = ID_PAUSE, Text = pauseText, FontPx = 14 * s, Bold = true, Fill = th.Accent, Hover = th.AccentHover, TextColor = Color.White, Border = th.Accent, Radius = Math.Min(bh * 0.3f, 14 * s) });
-                    hits.Add(new Hot { R = new Rectangle(pad, by - 2 * (gap + bh), W - pad * 2, bh), Id = ID_HIDE, Text = "Свернуть в трей", FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Text, Border = th.Border, Radius = Math.Min(bh * 0.3f, 14 * s) });
+                    hits.Add(new Hot { R = new Rectangle(pad, by - 2 * (gap + bh), W - pad * 2, bh), Id = ID_HIDE, Text = Loc.T("Свернуть в трей"), FontPx = 14 * s, Bold = true, Fill = th.Btn, Hover = th.BtnHover, TextColor = th.Text, Border = th.Border, Radius = Math.Min(bh * 0.3f, 14 * s) });
                 }
 
                 int areaTop = top;
@@ -2217,7 +2325,7 @@ namespace RestTimer
                 TimeSpan left = paused ? pausedLeft : (deadline - DateTime.Now); if (left < TimeSpan.Zero) left = TimeSpan.Zero;
                 int minsLeft = (int)Math.Ceiling(left.TotalSeconds / 60.0);   // только минуты, без секунд
 
-                string big = paused ? "Пауза" : minsLeft + " мин";
+                string big = paused ? Loc.T("Пауза") : minsLeft + Loc.T(" мин");
                 float px = Math.Max(20f, (areaBottom - areaTop - subH) * 0.86f);
                 Font bf = F(px, true);
                 SizeF ms = g.MeasureString(big, bf);
@@ -2226,7 +2334,7 @@ namespace RestTimer
                 Rectangle numR = new Rectangle(pad, areaTop, W - pad * 2, areaBottom - areaTop - subH);
                 DrawStr(g, big, bf, th.Text, numR, StringAlignment.Center, StringAlignment.Center, false);
 
-                string sub = paused ? ("осталось " + minsLeft + " мин") : ("до " + deadline.ToString("HH:mm"));
+                string sub = paused ? (Loc.T("осталось ") + minsLeft + Loc.T(" мин")) : (Loc.T("до ") + deadline.ToString("HH:mm"));
                 DrawStr(g, sub, F(13 * s, false), th.Muted, new Rectangle(pad, numR.Bottom, W - pad * 2, subH), StringAlignment.Center, StringAlignment.Center, false);
             }
         }
@@ -2234,7 +2342,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + (24 + 4) + 16;
+            float h = 40 + (34 + 6) + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + (24 + 4) + 16;
             return (int)(h * s);
         }
 
@@ -2259,58 +2367,68 @@ namespace RestTimer
             // «назад»
             int backW = (int)(78 * s), headH = (int)(28 * s);
             Rectangle backR = new Rectangle(pad - (int)(6 * s), pad - (int)(4 * s), backW, headH);
-            hits.Add(new Hot { R = backR, Id = ID_BACK, Text = "‹ Назад", FontPx = 14 * s, Bold = false, TextColor = th.Accent, Hover = th.Btn, Radius = 8 * s });
+            hits.Add(new Hot { R = backR, Id = ID_BACK, Text = Loc.T("‹ Назад"), FontPx = 14 * s, Bold = false, TextColor = th.Accent, Hover = th.Btn, Radius = 8 * s });
 
-            DrawStr(g, "Настройки", F(16 * s, true), th.Text, new Rectangle(backR.Right + (int)(6 * s), pad - (int)(2 * s), W - backR.Right - pad, headH), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Настройки"), F(16 * s, true), th.Text, new Rectangle(backR.Right + (int)(6 * s), pad - (int)(2 * s), W - backR.Right - pad, headH), StringAlignment.Near, StringAlignment.Center, false);
 
             int y = pad + (int)(40 * s);
             int rowH = (int)(34 * s);
 
             // --- тема
-            DrawStr(g, "Тема", F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Тема"), F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
             int segW = (int)(70 * s), segH = (int)(28 * s);
             int sx = W - pad - segW * 2;
             int sy = y + (rowH - segH) / 2;
-            hits.Add(SegHot(new Rectangle(sx, sy, segW, segH), "Тёмная", ID_THEME0, !st.Light, s));
-            hits.Add(SegHot(new Rectangle(sx + segW, sy, segW, segH), "Светлая", ID_THEME1, st.Light, s));
+            hits.Add(SegHot(new Rectangle(sx, sy, segW, segH), Loc.T("Тёмная"), ID_THEME0, !st.Light, s));
+            hits.Add(SegHot(new Rectangle(sx + segW, sy, segW, segH), Loc.T("Светлая"), ID_THEME1, st.Light, s));
+            y += rowH + (int)(6 * s);
+
+            // --- язык интерфейса
+            DrawStr(g, Loc.T("Язык"), F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+            {
+                int lw = (int)(46 * s);
+                int ly = y + (rowH - segH) / 2;
+                hits.Add(SegHot(new Rectangle(W - pad - lw * 2, ly, lw, segH), "РУ", ID_LANG0, st.Lang == "ru", s));
+                hits.Add(SegHot(new Rectangle(W - pad - lw, ly, lw, segH), "EN", ID_LANG1, st.Lang == "en", s));
+            }
             y += rowH + (int)(6 * s);
 
             // --- положение окна
-            DrawStr(g, "Положение окна", F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, (int)(20 * s)), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Положение окна"), F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, (int)(20 * s)), StringAlignment.Near, StringAlignment.Center, false);
             y += (int)(20 * s);
             int sw = (W - pad * 2 - (int)(8 * s)) / 3;
             int sh = (int)(30 * s);
-            string[] modeNames = new string[] { "Обычное", "Поверх окон", "На столе" };
+            string[] modeNames = new string[] { Loc.T("Обычное"), Loc.T("Поверх окон"), Loc.T("На столе") };
             for (int i = 0; i < 3; i++)
                 hits.Add(SegHot(new Rectangle(pad + i * (sw + (int)(4 * s)), y, sw, sh), modeNames[i], ID_MODE0 + i, st.Mode == i, s));
             y += sh + (int)(8 * s);
 
             // --- переключатели и выбор сигнала
-            AddToggle(g, pad, ref y, rowH, s, "Звук уведомления", st.Sound, ID_SOUND);
+            AddToggle(g, pad, ref y, rowH, s, Loc.T("Звук уведомления"), st.Sound, ID_SOUND);
             AddSignalRow(g, pad, ref y, rowH, s);
             AddVolumeRow(g, pad, ref y, rowH, s);
             AddSoundFileRow(g, pad, ref y, rowH, s);
-            AddToggle(g, pad, ref y, rowH, s, "Часы на столе", st.Widget, ID_WIDGET);
+            AddToggle(g, pad, ref y, rowH, s, Loc.T("Часы на столе"), st.Widget, ID_WIDGET);
 
             // режим часов: поверх всех окон или только на рабочем столе
             int cw = (W - pad * 2 - (int)(6 * s)) / 2;
             int ch = (int)(26 * s);
-            string[] wmodes = new string[] { "Поверх окон", "Только на столе" };
+            string[] wmodes = new string[] { Loc.T("Поверх окон"), Loc.T("Только на столе") };
             for (int i = 0; i < 2; i++)
                 hits.Add(SegHot(new Rectangle(pad + i * (cw + (int)(6 * s)), y, cw, ch), wmodes[i], ID_WMODE_TOPMOST + i, (i == 0) == st.WidgetTop, s));
             y += ch + (int)(8 * s);
 
             // перемещение часов: плавающее окно или закреплено на месте
-            DrawStr(g, "Часы: перемещение", F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, (int)(20 * s)), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Часы: перемещение"), F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, (int)(20 * s)), StringAlignment.Near, StringAlignment.Center, false);
             y += (int)(20 * s);
-            string[] wmove = new string[] { "Плавающее", "Зафиксировать" };
+            string[] wmove = new string[] { Loc.T("Плавающее"), Loc.T("Зафиксировать") };
             for (int i = 0; i < 2; i++)
                 hits.Add(SegHot(new Rectangle(pad + i * (cw + (int)(6 * s)), y, cw, ch), wmove[i], ID_WMOVE_FLOAT + i, (i == 0) == !st.WidgetPinned, s));
             y += ch + (int)(8 * s);
 
-            AddToggle(g, pad, ref y, rowH, s, "Сворачивать окна", st.MinimizeOthers, ID_MIN);
-            AddToggle(g, pad, ref y, rowH, s, "Гасить монитор", st.MonitorOff, ID_MONOFF);
-            AddToggle(g, pad, ref y, rowH, s, "Автозапуск с Windows", st.AutoStart, ID_AUTOSTART);
+            AddToggle(g, pad, ref y, rowH, s, Loc.T("Сворачивать окна"), st.MinimizeOthers, ID_MIN);
+            AddToggle(g, pad, ref y, rowH, s, Loc.T("Гасить монитор"), st.MonitorOff, ID_MONOFF);
+            AddToggle(g, pad, ref y, rowH, s, Loc.T("Автозапуск с Windows"), st.AutoStart, ID_AUTOSTART);
 
             // --- рекламный блок: креативы ad1..ad9 = текст|ссылка (adenable=0 — скрыть целиком)
             if (st.AdEnabled)
@@ -2323,10 +2441,10 @@ namespace RestTimer
                     using (SolidBrush ab = new SolidBrush(hoverId == ID_AD ? th.BtnHover : th.Btn)) g.FillPath(ab, ap);
                     using (Pen apen = new Pen(th.Border, 1.4f)) { apen.DashStyle = DashStyle.Dash; g.DrawPath(apen, ap); }
                 }
-                DrawStr(g, "РЕКЛАМА", F(9 * s, true), th.Muted, new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(5 * s), adR.Width - (int)(20 * s), (int)(13 * s)), StringAlignment.Near, StringAlignment.Center, false);
+                DrawStr(g, Loc.T("РЕКЛАМА"), F(9 * s, true), th.Muted, new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(5 * s), adR.Width - (int)(20 * s), (int)(13 * s)), StringAlignment.Near, StringAlignment.Center, false);
                 string adText = AdTextNow();
                 bool adReal = adText.Length > 0;
-                if (!adReal) adText = "Здесь может быть ваша реклама";
+                if (!adReal) adText = Loc.T("Здесь может быть ваша реклама");
                 DrawStr(g, adText, F(12.5f * s, false), adReal ? th.Text : th.Muted,
                     new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(18 * s), adR.Width - (int)(20 * s), adR.Height - (int)(22 * s)), StringAlignment.Near, StringAlignment.Center, true);
                 hits.Add(new Hot { R = adR, Id = ID_AD });
@@ -2336,25 +2454,25 @@ namespace RestTimer
             // --- связь с автором (клик — написать письмо)
             {
                 int lh = (int)(24 * s);
-                hits.Add(new Hot { R = new Rectangle(pad, y, W - pad * 2, lh), Id = ID_MAIL, Text = "Связь: 963.sap@gmail.com", FontPx = 12 * s, Bold = false, TextColor = hoverId == ID_MAIL ? th.Accent : th.Muted, Hover = th.Btn, Radius = 8 * s });
+                hits.Add(new Hot { R = new Rectangle(pad, y, W - pad * 2, lh), Id = ID_MAIL, Text = Loc.T("Связь: 963.sap@gmail.com"), FontPx = 12 * s, Bold = false, TextColor = hoverId == ID_MAIL ? th.Accent : th.Muted, Hover = th.Btn, Radius = 8 * s });
                 y += lh + (int)(4 * s);
             }
 
-            DrawStr(g, "Настройки сохраняются автоматически", F(11 * s, false), th.Muted,
+            DrawStr(g, Loc.T("Настройки сохраняются автоматически"), F(11 * s, false), th.Muted,
                 new Rectangle(pad, H - pad - (int)(24 * s), W - pad * 2, (int)(24 * s)), StringAlignment.Center, StringAlignment.Near, true);
         }
 
         void AddSignalRow(Graphics g, int pad, ref int y, int rowH, float s)
         {
             int W = ClientSize.Width;
-            DrawStr(g, "Сигнал", F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Сигнал"), F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
 
             int arrowW = (int)(26 * s), h = (int)(28 * s), nameW = (int)(106 * s);
             int cy = y + (rowH - h) / 2;
             int right = W - pad;
 
             hits.Add(new Hot { R = new Rectangle(right - arrowW, cy, arrowW, h), Id = ID_SIG_NEXT, Text = "›", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
-            hits.Add(new Hot { R = new Rectangle(right - arrowW - nameW, cy, nameW, h), Id = ID_SIG_PLAY, Text = Signals.Names[st.Signal], FontPx = 13 * s, Bold = false, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
+            hits.Add(new Hot { R = new Rectangle(right - arrowW - nameW, cy, nameW, h), Id = ID_SIG_PLAY, Text = Loc.T(Signals.Names[st.Signal]), FontPx = 13 * s, Bold = false, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
             hits.Add(new Hot { R = new Rectangle(right - arrowW * 2 - nameW, cy, arrowW, h), Id = ID_SIG_PREV, Text = "‹", FontPx = 19 * s, Bold = true, TextColor = th.Accent, Hover = th.Btn, Radius = 7 * s });
             y += rowH + (int)(4 * s);
         }
@@ -2362,7 +2480,7 @@ namespace RestTimer
         void AddVolumeRow(Graphics g, int pad, ref int y, int rowH, float s)
         {
             int W = ClientSize.Width;
-            DrawStr(g, "Громкость", F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
+            DrawStr(g, Loc.T("Громкость"), F(14 * s, false), th.Text, new Rectangle(pad, y, W / 2, rowH), StringAlignment.Near, StringAlignment.Center, false);
             int bw = (int)(64 * s), bh = (int)(28 * s);
             int cy = y + (rowH - bh) / 2;
             hits.Add(new Hot { R = new Rectangle(W - pad - bw, cy, bw, bh), Id = ID_VOLUME, Text = st.SoundVolume + "%", FontPx = 13 * s, Bold = true, TextColor = th.Text, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
@@ -2373,7 +2491,7 @@ namespace RestTimer
         {
             int W = ClientSize.Width;
             bool has = st.SoundFile.Length > 0;
-            string label = has ? ("Свой звук: " + Path.GetFileName(st.SoundFile) + "  (клик — сбросить)") : "Выбрать свой звук (wav)…";
+            string label = has ? (Loc.T("Свой звук: ") + Path.GetFileName(st.SoundFile) + Loc.T("  (клик — сбросить)")) : Loc.T("Выбрать свой звук (wav)…");
             int bh = (int)(28 * s);
             int cy = y + (rowH - bh) / 2;
             hits.Add(new Hot { R = new Rectangle(pad, cy, W - pad * 2, bh), Id = ID_SNDFILE, Text = label, FontPx = 12.5f * s, Bold = false, TextColor = has ? th.Accent : th.Muted, Hover = th.BtnHover, Fill = th.Btn, Border = th.Border, Radius = 8 * s });
