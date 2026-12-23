@@ -69,6 +69,18 @@ namespace RestTimer
             return found;
         }
 
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int CX, CY; }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)] public struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+
+        [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+        [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr h, IntPtr hdc);
+        [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+        [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
+
         public const int SW_RESTORE = 9;
         public const int SW_MINIMIZE = 6;
         public const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002;
@@ -598,17 +610,18 @@ namespace RestTimer
     }
 
     // ====================================================== часы обратного отсчёта
-    // Маленькие полупрозрачные цифровые часы на рабочем столе: показывают остаток минут.
+    // Маленькие цифровые часы обратного отсчёта на рабочем столе: остаток минут.
+    // Фон полностью прозрачный (32-битный ARGB-слой через UpdateLayeredWindow) —
+    // видны только тонкие цифры цвета подписи «до 05:11». Ни рамки, ни полоски прогресса.
     // Не забирают фокус, перетаскиваются мышью, позиция запоминается.
     // Режим — «поверх всех окон» или «только на рабочем столе» (переключается в настройках).
     class CountdownForm : Form
     {
         Settings st;
         Theme th;
-        int minutes = 30;
         DateTime until;
-        double totalSec, leftSec;
-        bool hover, dragging, moved;
+        double leftSec;
+        bool dragging, moved;
         Point downScreen, downLoc;
         IntPtr desktopParent = IntPtr.Zero;
 
@@ -622,14 +635,13 @@ namespace RestTimer
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.None;
-            BackColor = th.Card;
+            BackColor = Color.Black;
             Cursor = Cursors.SizeAll;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
             IntPtr force = Handle;   // создаём окно, чтобы узнать DPI монитора
             float dpi = Dpi();
-            Size = new Size((int)(124 * dpi), (int)(54 * dpi));
-            Opacity = 0.82;          // полупрозрачные
+            Size = new Size((int)(120 * dpi), (int)(50 * dpi));
             PlaceDefault(dpi);
         }
 
@@ -640,7 +652,8 @@ namespace RestTimer
             get
             {
                 CreateParams cp = base.CreateParams;
-                cp.ExStyle |= 0x08000000 | 0x00000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+                // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED
+                cp.ExStyle |= 0x08000000 | 0x00000080 | 0x00080000;
                 return cp;
             }
         }
@@ -670,22 +683,21 @@ namespace RestTimer
             Location = new Point(x, y);
         }
 
-        public void SetTheme(Theme t) { th = t; BackColor = t.Card; Invalidate(); }
+        public void SetTheme(Theme t) { th = t; Render(); }
 
         public void ShowTimer(int mins, DateTime deadline)
         {
-            minutes = mins; until = deadline;
-            totalSec = Math.Max(1, mins * 60.0);
+            until = deadline;
             leftSec = Math.Max(0, (until - DateTime.Now).TotalSeconds);
             ApplyMode();
             if (!Visible) Show();
-            Invalidate();
+            Render();
         }
 
         public void Refresh1()
         {
             leftSec = Math.Max(0, (until - DateTime.Now).TotalSeconds);
-            Invalidate();
+            Render();
         }
 
         // «Поверх всех окон» или «только на рабочем столе»
@@ -727,64 +739,68 @@ namespace RestTimer
             Bounds = b;
         }
 
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); UpdateShape(); }
-        protected override void OnResize(EventArgs e) { base.OnResize(e); UpdateShape(); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Render(); }
+        protected override void OnMove(EventArgs e) { base.OnMove(e); Render(); }
+        protected override void OnPaint(PaintEventArgs e) { Render(); }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
 
-        void UpdateShape()
+        // Рисуем сразу в 32-битный слой: фон alpha = 0 (полная прозрачность), только текст
+        void Render()
         {
-            try
-            {
-                using (GraphicsPath p = BlackoutForm.Round(new Rectangle(0, 0, Width, Height), 13 * Dpi()))
-                {
-                    Region old = Region;
-                    Region = new Region(p);
-                    if (old != null) old.Dispose();
-                }
-            }
-            catch { }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-
+            if (IsDisposed || !IsHandleCreated) return;
             float dpi = Dpi();
             int W = Width, H = Height;
+            if (W <= 0 || H <= 0) return;
 
-            using (GraphicsPath p = BlackoutForm.Round(new Rectangle(0, 0, W - 1, H - 1), 13 * dpi))
+            using (Bitmap bmp = new Bitmap(W, H, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
-                using (SolidBrush b = new SolidBrush(th.Card)) g.FillPath(b, p);
-                using (Pen pen = new Pen(hover ? th.Accent : th.Border, Math.Max(1.1f, 1.3f * dpi))) g.DrawPath(pen, p);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = TextRenderingHint.AntiAlias;
+                    g.Clear(Color.FromArgb(0, 0, 0, 0));
+
+                    // почти невидимая подложка (alpha 10 из 255): ловит мышь по всей площади,
+                    // чтобы часы можно было тащить и кликать в любом месте
+                    using (GraphicsPath p = BlackoutForm.Round(new Rectangle(0, 0, W, H), 13 * dpi))
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(1, 255, 255, 255))) g.FillPath(b, p);
+
+                    int minsLeft = (int)Math.Ceiling(leftSec / 60.0);   // только минуты, без секунд
+
+                    using (Font fMain = new Font("Segoe UI", 20 * dpi, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (Font fSub = new Font("Segoe UI", 10.5f * dpi, FontStyle.Regular, GraphicsUnit.Pixel))
+                    using (StringFormat sf = new StringFormat())
+                    using (SolidBrush bMain = new SolidBrush(Color.FromArgb(235, th.Muted)))
+                    using (SolidBrush bSub = new SolidBrush(Color.FromArgb(205, th.Muted)))
+                    {
+                        sf.Alignment = StringAlignment.Center;
+                        sf.LineAlignment = StringAlignment.Center;
+                        sf.FormatFlags = StringFormatFlags.NoWrap;
+                        g.DrawString(minsLeft + " мин", fMain, bMain, new RectangleF(0, 2 * dpi, W, 28 * dpi), sf);
+                        g.DrawString("до " + until.ToString("HH:mm"), fSub, bSub, new RectangleF(0, 28 * dpi, W, 16 * dpi), sf);
+                    }
+                }
+
+                IntPtr screenDc = Native.GetDC(IntPtr.Zero);
+                IntPtr memDc = Native.CreateCompatibleDC(screenDc);
+                IntPtr hBmp = bmp.GetHbitmap(Color.FromArgb(0));
+                IntPtr old = Native.SelectObject(memDc, hBmp);
+
+                Native.POINT dst = new Native.POINT(); dst.X = Left; dst.Y = Top;
+                Native.SIZE sz = new Native.SIZE(); sz.CX = W; sz.CY = H;
+                Native.POINT src = new Native.POINT();
+                Native.BLENDFUNCTION blend = new Native.BLENDFUNCTION();
+                blend.BlendOp = 0; blend.BlendFlags = 0; blend.SourceConstantAlpha = 255; blend.AlphaFormat = 1; // AC_SRC_ALPHA
+                Native.UpdateLayeredWindow(Handle, screenDc, ref dst, ref sz, memDc, ref src, 0, ref blend, 2 /* ULW_ALPHA */);
+
+                Native.SelectObject(memDc, old);
+                Native.DeleteObject(hBmp);
+                Native.DeleteDC(memDc);
+                Native.ReleaseDC(IntPtr.Zero, screenDc);
             }
-
-            int minsLeft = (int)Math.Ceiling(leftSec / 60.0);   // только минуты, без секунд
-
-            using (Font fMain = new Font("Segoe UI", 19 * dpi, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (Font fSub = new Font("Segoe UI", 10 * dpi, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (StringFormat sf = new StringFormat())
-            using (SolidBrush bText = new SolidBrush(th.Text))
-            using (SolidBrush bMuted = new SolidBrush(th.Muted))
-            {
-                sf.Alignment = StringAlignment.Center;
-                sf.LineAlignment = StringAlignment.Center;
-                sf.FormatFlags = StringFormatFlags.NoWrap;
-                g.DrawString(minsLeft + " мин", fMain, bText, new RectangleF(0, 2 * dpi, W, 30 * dpi), sf);
-                g.DrawString("до " + until.ToString("HH:mm"), fSub, bMuted, new RectangleF(0, 31 * dpi, W, 14 * dpi), sf);
-            }
-
-            // тонкая полоска прогресса
-            float frac = (float)Math.Max(0, Math.Min(1, leftSec / totalSec));
-            float lx = 10 * dpi, ly = H - 7 * dpi, lw = W - 20 * dpi, lh = Math.Max(1.6f, 2.2f * dpi);
-            using (SolidBrush tr = new SolidBrush(th.TrackOff)) g.FillRectangle(tr, lx, ly, lw, lh);
-            using (SolidBrush fl = new SolidBrush(th.Accent)) g.FillRectangle(fl, lx, ly, lw * frac, lh);
         }
 
         // --- мышь: перетаскивание, клик — открыть окно таймера
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Opacity = 0.97; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Opacity = 0.82; Invalidate(); base.OnMouseLeave(e); }
-
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left)
