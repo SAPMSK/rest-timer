@@ -1043,8 +1043,8 @@ namespace RestTimer
             ShowWidget();     // маленькие цифровые часы обратного отсчёта на рабочем столе
             try
             {
-                tray.ShowBalloonTip(3000, "Таймер на " + minutes + " мин",
-                    "Экран погаснет через " + minutes + " минут. Я спрячусь в трее.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(3000, "Таймер на " + minutes + " минут",
+                    "Экран погаснет через " + minutes + " минут, ваши файлы не затронуты, все работы сохранены.\nЯ спрячусь в трее", ToolTipIcon.Info);
             }
             catch { }
             Recalc();
