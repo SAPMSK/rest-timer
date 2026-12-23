@@ -209,8 +209,8 @@ namespace RestTimer
         public string AdText = "";       // (устар.) текст рекламы; используется, если не заданы ad1..ad9
         public string AdLink = "";       // (устар.) ссылка рекламы
         public bool AdEnabled = true;    // показывать рекламный блок
-        public bool AdOnMain;            // показывать строку рекламы на главном экране (admain=1)
-        public bool AdWin = true;        // маленькое рекламное окно на рабочем столе (adwin=0 — выключить)
+        public bool AdOnMain = true;     // полоса рекламы внизу главного экрана (admain=1, по умолчанию вкл)
+        public bool AdWin;               // отдельное плавающее окно рекламы на рабочем столе (adwin=1 — включить)
         public int AdWinX = -1, AdWinY = -1;   // позиция рекламного окна
         public string Lang = "";         // язык интерфейса: "ru" / "en" (пусто — по языку Windows)
         public List<string> Ads = new List<string>();   // креативы Loc.T("текст|ссылка") (ad1=..., ad2=...)
@@ -269,8 +269,8 @@ namespace RestTimer
                             case "adtext": s.AdText = val; break;
                             case "adlink": s.AdLink = val; break;
                             case "adenable": s.AdEnabled = Bool(v, true); break;
-                            case "admain": s.AdOnMain = Bool(v, false); break;
-                            case "adwin": s.AdWin = Bool(v, true); break;
+                            case "admain": s.AdOnMain = Bool(v, true); break;
+                            case "adwin": s.AdWin = Bool(v, false); break;
                             case "adwinx": int awx; if (int.TryParse(v, out awx)) s.AdWinX = awx; break;
                             case "adwiny": int awy; if (int.TryParse(v, out awy)) s.AdWinY = awy; break;
                             case "adkey": s.AdKey = val; break;
@@ -2296,16 +2296,17 @@ namespace RestTimer
             int bottom = H - pad - hintH;
             if (bottom - top < 60) bottom = top + 60;
 
-            // строка рекламы на главном экране (admain=1): тонкая ссылка под кнопками
+            // полоса рекламы внизу главного экрана (admain=1) — тонкая, как кнопки «Свернуть в трей»
             string adLine = (!running && st.AdEnabled && st.AdOnMain) ? AdTextNow() : "";
-            int adLineH = adLine.Length > 0 ? (int)(28 * s) : 0;
+            bool adBar = adLine.Trim().Length > 0;
 
             if (!running)
             {
                 int[] mins = new int[] { 30, 45, 60 };
                 int gap = (int)(12 * s);                                // единый зазор между всеми кнопками
-                int smallH = Math.Max((int)(24 * s), (int)(30 * s));    // «Свернуть в трей» — пониже остальных
-                int bBottom = H - pad - adLineH;                        // низ доступной области
+                int smallH = Math.Max((int)(24 * s), (int)(30 * s));    // тонкие кнопки и полоса рекламы
+                int adTotal = adBar ? (smallH + gap) : 0;
+                int bBottom = H - pad - adTotal;                        // низ области кнопок
                 int avail = bBottom - top;
                 if (land)
                 {
@@ -2317,8 +2318,9 @@ namespace RestTimer
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad + i * (bw + gap), y, bw, bh), mins[i], s));
                     int twL = (W - pad * 2 - gap) / 2;
-                    hits.Add(ThinHot(new Rectangle(pad, y + bh + gap, twL, smallH), s, Loc.T("Своё…"), ID_CUSTOM));
+                    hits.Add(ThinHot(new Rectangle(pad, y + bh + gap, twL, smallH), s, Loc.T("Своё время"), ID_CUSTOM));
                     hits.Add(ThinHot(new Rectangle(pad + twL + gap, y + bh + gap, W - pad * 2 - twL - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
+                    if (adBar) hits.Add(ThinHot(new Rectangle(pad, y + bh + gap + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD));
                 }
                 else
                 {
@@ -2328,14 +2330,9 @@ namespace RestTimer
                     for (int i = 0; i < 3; i++)
                         hits.Add(DurationHot(new Rectangle(pad, y + i * (bh + gap), W - pad * 2, bh), mins[i], s));
                     int twP = (W - pad * 2 - gap) / 2;
-                    hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap), twP, smallH), s, Loc.T("Своё…"), ID_CUSTOM));
+                    hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap), twP, smallH), s, Loc.T("Своё время"), ID_CUSTOM));
                     hits.Add(ThinHot(new Rectangle(pad + twP + gap, y + 3 * (bh + gap), W - pad * 2 - twP - gap, smallH), s, Loc.T("Свернуть в трей"), ID_HIDE));
-                }
-                if (adLine.Length > 0)
-                {
-                    Rectangle alR = new Rectangle(pad, H - pad - adLineH + (int)(2 * s), W - pad * 2, adLineH - (int)(2 * s));
-                    DrawStr(g, Loc.T("реклама · ") + adLine, F(11.5f * s, false), hoverId == ID_AD ? th.Text : th.Muted, alR, StringAlignment.Center, StringAlignment.Center, true);
-                    hits.Add(new Hot { R = alR, Id = ID_AD });
+                    if (adBar) hits.Add(ThinHot(new Rectangle(pad, y + 3 * (bh + gap) + smallH + gap, W - pad * 2, smallH), s, adLine, ID_AD));
                 }
             }
             else
