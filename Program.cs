@@ -100,6 +100,7 @@ namespace RestTimer
         public int Signal;              // выбранный сигнал (индекс в Signals.Names)
         public bool Widget = true;      // показывать цифровые часы обратного отсчёта на рабочем столе
         public bool WidgetTop = true;   // часы: true — поверх всех окон, false — только на рабочем столе
+        public bool WidgetPinned;       // часы: true — закреплены на месте (не перетаскиваются), false — плавающее окно
         public int WidgetX = -1, WidgetY = -1; // позиция часов (пиксели экрана)
         public string AdText = "";       // текст в блоке рекламы на экране настроек (пусто — заглушка)
         public string AdLink = "";       // ссылка, открывается по клику на блок рекламы
@@ -143,6 +144,7 @@ namespace RestTimer
                                 break;
                             case "widget": s.Widget = Bool(v, true); break;
                             case "widgetmode": s.WidgetTop = (v != "desktop"); break;
+                            case "widgetpinned": s.WidgetPinned = Bool(v, false); break;
                             case "widgetx": int wx; if (int.TryParse(v, out wx)) s.WidgetX = wx; break;
                             case "widgety": int wy; if (int.TryParse(v, out wy)) s.WidgetY = wy; break;
                             case "adtext": s.AdText = val; break;
@@ -177,6 +179,7 @@ namespace RestTimer
                 sb.AppendLine("signal=" + Signal + "   # 0 Мягкий, 1 Будильник, 2 Колокол, 3 Гонг, 4 Пик-пик");
                 sb.AppendLine("widget=" + (Widget ? "1" : "0"));
                 sb.AppendLine("widgetmode=" + (WidgetTop ? "topmost" : "desktop"));
+                sb.AppendLine("widgetpinned=" + (WidgetPinned ? "1" : "0") + "   # 1 — часы закреплены на месте, 0 — плавающее окно");
                 sb.AppendLine("widgetx=" + WidgetX);
                 sb.AppendLine("widgety=" + WidgetY);
                 sb.AppendLine("adtext=" + AdText + "   # текст в блоке рекламы на экране настроек");
@@ -639,7 +642,7 @@ namespace RestTimer
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.Black;
-            Cursor = Cursors.SizeAll;
+            Cursor = st.WidgetPinned ? Cursors.Hand : Cursors.SizeAll;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
             IntPtr force = Handle;   // создаём окно, чтобы узнать DPI монитора
@@ -711,6 +714,16 @@ namespace RestTimer
         {
             if (!st.WidgetTop || !IsHandleCreated || !Visible) return;
             Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        }
+
+        // Плавающее окно (перетаскивается мышью) или закреплено на одном месте
+        public void ApplyInputMode()
+        {
+            Cursor = st.WidgetPinned ? Cursors.Hand : Cursors.SizeAll;
+            if (st.WidgetPinned && dragging)
+            {
+                dragging = false; moved = false; Capture = false;
+            }
         }
 
         // «Поверх всех окон» или «только на рабочем столе»
@@ -853,7 +866,7 @@ namespace RestTimer
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            if (dragging)
+            if (dragging && !st.WidgetPinned)   // закреплённые часы не двигаются
             {
                 Point cur = Cursor.Position;
                 int dx = cur.X - downScreen.X, dy = cur.Y - downScreen.Y;
@@ -922,6 +935,7 @@ namespace RestTimer
         const int ID_SOUND = 930, ID_MIN = 931, ID_MONOFF = 932, ID_AUTOSTART = 933;
         const int ID_SIG_PREV = 940, ID_SIG_NEXT = 941, ID_SIG_PLAY = 942, ID_WIDGET = 943;
         const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
+        const int ID_WMOVE_FLOAT = 947, ID_WMOVE_PIN = 948;
         const int ID_AD = 946;
 
         public MainForm()
@@ -1566,6 +1580,8 @@ namespace RestTimer
                 case ID_AD:
                     if (st.AdLink.Length > 0) { try { Process.Start(st.AdLink); } catch { } }
                     break;
+                case ID_WMOVE_FLOAT: st.WidgetPinned = false; st.Save(); if (widget != null) widget.ApplyInputMode(); Invalidate(); break;
+                case ID_WMOVE_PIN: st.WidgetPinned = true; st.Save(); if (widget != null) widget.ApplyInputMode(); Invalidate(); break;
                 case ID_WMODE_TOPMOST: st.WidgetTop = true; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
                 case ID_WMODE_DESKTOP: st.WidgetTop = false; st.Save(); if (widget != null) widget.ApplyMode(); Invalidate(); break;
             }
@@ -1705,7 +1721,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + (54 + 8) + 16;
+            float h = 40 + (34 + 6) + 20 + (30 + 8) + 6 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + 16;
             return (int)(h * s);
         }
 
@@ -1767,6 +1783,14 @@ namespace RestTimer
             string[] wmodes = new string[] { "Поверх окон", "Только на столе" };
             for (int i = 0; i < 2; i++)
                 hits.Add(SegHot(new Rectangle(pad + i * (cw + (int)(6 * s)), y, cw, ch), wmodes[i], ID_WMODE_TOPMOST + i, (i == 0) == st.WidgetTop, s));
+            y += ch + (int)(8 * s);
+
+            // перемещение часов: плавающее окно или закреплено на месте
+            DrawStr(g, "Часы: перемещение", F(12 * s, false), th.Muted, new Rectangle(pad, y, W - pad * 2, (int)(20 * s)), StringAlignment.Near, StringAlignment.Center, false);
+            y += (int)(20 * s);
+            string[] wmove = new string[] { "Плавающее", "Зафиксировать" };
+            for (int i = 0; i < 2; i++)
+                hits.Add(SegHot(new Rectangle(pad + i * (cw + (int)(6 * s)), y, cw, ch), wmove[i], ID_WMOVE_FLOAT + i, (i == 0) == !st.WidgetPinned, s));
             y += ch + (int)(8 * s);
 
             AddToggle(g, pad, ref y, rowH, s, "Сворачивать окна", st.MinimizeOthers, ID_MIN);
