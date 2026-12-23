@@ -108,6 +108,8 @@ namespace RestTimer
         public string AdLink = "";       // (устар.) ссылка рекламы
         public bool AdEnabled = true;    // показывать рекламный блок
         public bool AdOnMain;            // показывать строку рекламы на главном экране (admain=1)
+        public bool AdWin = true;        // маленькое рекламное окно на рабочем столе (adwin=0 — выключить)
+        public int AdWinX = -1, AdWinY = -1;   // позиция рекламного окна
         public List<string> Ads = new List<string>();   // креативы "текст|ссылка" (ad1=..., ad2=...)
         public string AdKey = "";        // метка партнёра: уходит в ссылку как utm_content
         public int CustomMinutes = 45;   // «Своё…» — последнее своё значение, минут
@@ -165,6 +167,9 @@ namespace RestTimer
                             case "adlink": s.AdLink = val; break;
                             case "adenable": s.AdEnabled = Bool(v, true); break;
                             case "admain": s.AdOnMain = Bool(v, false); break;
+                            case "adwin": s.AdWin = Bool(v, true); break;
+                            case "adwinx": int awx; if (int.TryParse(v, out awx)) s.AdWinX = awx; break;
+                            case "adwiny": int awy; if (int.TryParse(v, out awy)) s.AdWinY = awy; break;
                             case "adkey": s.AdKey = val; break;
                             case "customminutes": int cm; if (int.TryParse(v, out cm) && cm >= 1 && cm <= 600) s.CustomMinutes = cm; break;
                             case "hotkey": s.Hotkey = Bool(v, true); break;
@@ -211,6 +216,9 @@ namespace RestTimer
                 sb.AppendLine("widgety=" + WidgetY);
                 sb.AppendLine("adenable=" + (AdEnabled ? "1" : "0") + "   # блок рекламы в настройках (0 — скрыть)");
                 sb.AppendLine("admain=" + (AdOnMain ? "1" : "0") + "   # строка рекламы на главном экране");
+                sb.AppendLine("adwin=" + (AdWin ? "1" : "0") + "   # маленькое рекламное окно на рабочем столе");
+                sb.AppendLine("adwinx=" + AdWinX);
+                sb.AppendLine("adwiny=" + AdWinY);
                 sb.AppendLine("adkey=" + AdKey + "   # метка партнёра (utm_content в ссылке)");
                 if (Ads.Count == 0) sb.AppendLine("ad1=Здесь может быть ваша реклама|https://github.com/sapmsk/rest-timer");
                 for (int i = 0; i < Ads.Count && i < 9; i++) sb.AppendLine("ad" + (i + 1) + "=" + Ads[i]);
@@ -1077,6 +1085,104 @@ namespace RestTimer
         }
     }
     // ================================================================ главное окно
+
+    // ------------------------------------------------------------------ окно рекламы
+    // Маленькое безрамочное окно на рабочем столе — второй рекламный слот (первый — блок в настройках).
+    class AdForm : Form
+    {
+        MainForm owner;
+        bool hover;
+        bool dragging;
+        Point dragOffset;
+        float k = 1f;
+
+        public AdForm(MainForm o)
+        {
+            owner = o;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            Text = "Реклама";
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            try { float d = DeviceDpi / 96f; if (d >= 1f) k = d; } catch { }
+            Size = new Size((int)(250 * k), (int)(58 * k));
+            int x = owner.AdWinXVal(), y = owner.AdWinYVal();
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            if (x < -1000 || y < -1000 || x > wa.Right || y > wa.Bottom)
+            {
+                x = wa.Right - Width - (int)(14 * k);
+                y = wa.Bottom - Height - (int)(14 * k);
+            }
+            Location = new Point(x, y);
+            Cursor = Cursors.Hand;
+            ContextMenuStrip cm = new ContextMenuStrip();
+            cm.Items.Add("Открыть рекламу").Click += delegate { owner.AdClickPublic(); };
+            cm.Items.Add("Скрыть окно").Click += delegate { owner.AdWinClose(); };
+            ContextMenuStrip = cm;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            Theme t = owner.ThemeNow();
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath p = BlackoutForm.Round(r, 10f * k))
+            {
+                using (SolidBrush b = new SolidBrush(hover ? t.BtnHover : t.Btn)) g.FillPath(b, p);
+                using (Pen pen = new Pen(t.Border, 1.3f)) g.DrawPath(pen, p);
+            }
+            using (Font f1 = new Font("Segoe UI", 8.5f * k, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font f2 = new Font("Segoe UI", 12.5f * k, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (SolidBrush mb = new SolidBrush(t.Muted))
+            using (SolidBrush tb = new SolidBrush(t.Text))
+            {
+                g.DrawString("РЕКЛАМА · клик — открыть", f1, mb, (float)(12 * k), (float)(6 * k));
+                string txt = owner.AdTextPublic();
+                if (txt.Length == 0) txt = "Здесь может быть ваша реклама";
+                RectangleF tr = new RectangleF((float)(12 * k), (float)(20 * k), Width - (float)(24 * k), Height - (float)(26 * k));
+                StringFormat sf = new StringFormat();
+                sf.Trimming = StringTrimming.EllipsisCharacter;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                g.DrawString(txt, f2, tb, tr, sf);
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left) { dragging = true; dragOffset = e.Location; Capture = true; }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (dragging)
+            {
+                Point scr = PointToScreen(e.Location);
+                Location = new Point(scr.X - dragOffset.X, scr.Y - dragOffset.Y);
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && dragging)
+            {
+                dragging = false;
+                Capture = false;
+                bool moved = Math.Abs(e.Location.X - dragOffset.X) + Math.Abs(e.Location.Y - dragOffset.Y) > 4;
+                if (moved) owner.AdPositionSave(Left, Top);
+                else owner.AdClickPublic();
+            }
+            base.OnMouseUp(e);
+        }
+    }
+
     class MainForm : Form
     {
         Settings st = Settings.Load();
@@ -1117,7 +1223,7 @@ namespace RestTimer
         const int ID_WMODE_TOPMOST = 944, ID_WMODE_DESKTOP = 945;
         const int ID_WMOVE_FLOAT = 947, ID_WMOVE_PIN = 948;
         const int ID_AD = 946;
-        const int ID_CUSTOM = 950, ID_PAUSE = 951, ID_VOLUME = 952, ID_SNDFILE = 953;
+        const int ID_CUSTOM = 950, ID_PAUSE = 951, ID_VOLUME = 952, ID_SNDFILE = 953, ID_MAIL = 954;
         const int HOTKEY_ID = 0x5254, WM_HOTKEY = 0x0312;
 
         public MainForm()
@@ -1141,6 +1247,7 @@ namespace RestTimer
 
             InitTray();
             if (st.Hotkey) { try { Native.RegisterHotKey(Handle, HOTKEY_ID, 0x0003 /* Ctrl+Alt */, 0x52 /* R */); } catch { } }
+            UpdateAdWindow();
 
             tick.Interval = 1000;
             tick.Tick += Tick_Tick;
@@ -1258,6 +1365,37 @@ namespace RestTimer
         // ---------------------------------------------------------------- реклама
         // Креативы: ad1=текст|ссылка, ad2=... (до 9). Показывается один в сутки, по кругу.
         bool adShownCounted;
+        AdForm adWin;
+
+        // --- доступ для маленького рекламного окна
+        public string AdTextPublic() { return AdTextNow(); }
+        public Theme ThemeNow() { return th; }
+        public int AdWinXVal() { return st.AdWinX; }
+        public int AdWinYVal() { return st.AdWinY; }
+        public void AdPositionSave(int x, int y) { st.AdWinX = x; st.AdWinY = y; st.Save(); }
+        public void AdWinClose() { st.AdWin = false; st.Save(); if (adWin != null) adWin.Hide(); }
+        public void AdClickPublic()
+        {
+            string adU = AdUrlWithUtm(AdUrlNow());
+            if (adU.Length > 0) { AdHit("click"); try { Process.Start(adU); } catch { } }
+        }
+
+        // показать/скрыть маленькое рекламное окно (второй рекламный слот)
+        public void UpdateAdWindow()
+        {
+            try
+            {
+                bool on = st.AdEnabled && st.AdWin && blackout == null;
+                if (on)
+                {
+                    if (adWin == null) { adWin = new AdForm(this); }
+                    if (!adWin.Visible) adWin.Show();
+                    adWin.Invalidate();
+                }
+                else if (adWin != null && adWin.Visible) adWin.Hide();
+            }
+            catch { }
+        }
 
         int AdIndex()
         {
@@ -1450,6 +1588,7 @@ namespace RestTimer
             if (blackout != null) return;
             blackout = new BlackoutForm();
             blackout.Wake += delegate { EndBlackout(); };
+            if (adWin != null) adWin.Hide();
             blackout.Show();
             blackout.Activate();
             if (st.MonitorOff) blackout.TurnMonitorOff();
@@ -1463,6 +1602,7 @@ namespace RestTimer
 
             RestoreWindows();
             running = false;
+            UpdateAdWindow();
             UpdateTray();
             Recalc();
             if (Visible) Invalidate();
@@ -1659,6 +1799,7 @@ namespace RestTimer
             tick.Stop();
             Signals.Stop();
             if (widget != null) { try { widget.Close(); widget.Dispose(); } catch { } widget = null; }
+            if (adWin != null) { try { adWin.Close(); adWin.Dispose(); } catch { } adWin = null; }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             try { Native.UnregisterHotKey(Handle, HOTKEY_ID); } catch { }
             Close();
@@ -1867,6 +2008,9 @@ namespace RestTimer
                 case ID_BACK: settingsOpen = false; adShownCounted = false; Invalidate(); break;
                 case ID_CANCEL: CancelTimer(); break;
                 case ID_HIDE: HideToTray(); break;
+                case ID_MAIL:
+                    try { Process.Start("mailto:963.sap@gmail.com?subject=" + Uri.EscapeDataString("Таймер отдыха")); } catch { }
+                    break;
                 case ID_PAUSE: TogglePause(); break;
                 case ID_VOLUME:
                     {
@@ -2090,7 +2234,7 @@ namespace RestTimer
         int SettingsHeight(float s)
         {
             // заголовок + строки настроек
-            float h = 40 + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + 16;
+            float h = 40 + (34 + 6) + 20 + (30 + 8) + 8 * (34 + 4) + (26 + 8) + (20 + 26 + 8) + (54 + 8) + (24 + 4) + 16;
             return (int)(h * s);
         }
 
@@ -2187,6 +2331,13 @@ namespace RestTimer
                     new Rectangle(adR.X + (int)(10 * s), adR.Y + (int)(18 * s), adR.Width - (int)(20 * s), adR.Height - (int)(22 * s)), StringAlignment.Near, StringAlignment.Center, true);
                 hits.Add(new Hot { R = adR, Id = ID_AD });
                 y += adH + (int)(8 * s);
+            }
+
+            // --- связь с автором (клик — написать письмо)
+            {
+                int lh = (int)(24 * s);
+                hits.Add(new Hot { R = new Rectangle(pad, y, W - pad * 2, lh), Id = ID_MAIL, Text = "Связь: 963.sap@gmail.com", FontPx = 12 * s, Bold = false, TextColor = hoverId == ID_MAIL ? th.Accent : th.Muted, Hover = th.Btn, Radius = 8 * s });
+                y += lh + (int)(4 * s);
             }
 
             DrawStr(g, "Настройки сохраняются автоматически", F(11 * s, false), th.Muted,
