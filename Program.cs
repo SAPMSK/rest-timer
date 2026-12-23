@@ -408,7 +408,9 @@ namespace RestTimer
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (!allowClose) { e.Cancel = true; return; }
+            // при выключении/перезагрузке Windows и закрытии из Диспетчера задач не мешаем
+            bool system = e.CloseReason == CloseReason.WindowsShutDown;
+            if (!allowClose && !system) { e.Cancel = true; return; }
             t.Stop();
             base.OnFormClosing(e);
         }
@@ -1341,6 +1343,15 @@ namespace RestTimer
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // при выключении/перезагрузке Windows и закрытии из Диспетчера задач не мешаем — тихо выходим
+            if (!exiting && e.CloseReason == CloseReason.WindowsShutDown)
+            {
+                exiting = true;
+                tick.Stop();
+                Signals.Stop();
+                if (widget != null) { try { widget.Dispose(); } catch { } widget = null; }
+                if (tray != null) { try { tray.Visible = false; } catch { } }
+            }
             if (!exiting)
             {
                 // клик по «X» (Alt+F4) — просто прячемся в трей
